@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import path from 'node:path';
 import { closePresetDialog } from './helpers';
 
-test('체크 항목 만들기 → 오늘 체크 → 표지 사진 넣기 → 사진 창문 보기 (S4 일부)', async ({ page }) => {
+test('체크 항목 만들기 → 오늘 체크 → 표지 사진 넣기 → 사진 창문 보기 (U4 · S5 일부)', async ({ page }) => {
   await page.goto('./');
   await closePresetDialog(page);
   await page.getByRole('button', { name: '+ 대상 추가' }).click();

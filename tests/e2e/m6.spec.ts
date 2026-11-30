@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { closePresetDialog } from './helpers';
 
-test('통계: 기록 두 개 → 총액·랭킹 → 다녀온 곳 (S5·U6)', async ({ page }) => {
+test('통계: 기록 두 개 → 총액·랭킹 → 다녀온 곳 (U6 · S6 일부)', async ({ page }) => {
   await page.goto('./');
   await closePresetDialog(page);
   await page.getByRole('button', { name: '+ 대상 추가' }).click();
