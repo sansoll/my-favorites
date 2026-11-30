@@ -6,6 +6,7 @@ import { listPresets } from '../../data/repo/presets';
 import { listRecurrings } from '../../data/repo/recurring';
 import { BackupError, exportFileName, exportText, importData, lastExportAt, readBackupFile, wipeAll, type BackupFile } from '../../data/backup';
 import { saveTextFile } from '../../services/file';
+import { copyText, deviceInfo, issueUrl, lastScreenPath, openUrl, reportBody, reportTitle, screenName, type BugReport } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
 import { CHEER_COLOR_KEY, CHEER_COLORS, DEFAULT_CHEER_COLOR } from '../../domain/cheer';
@@ -31,10 +32,29 @@ export function SettingsScreen() {
   const themeName = useLiveQuery(async () => (await activeTheme(getDb())).name, []) ?? '';
   const cheerColor = useLiveQuery(() => getSetting<string>(getDb(), CHEER_COLOR_KEY, DEFAULT_CHEER_COLOR), []) ?? DEFAULT_CHEER_COLOR;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [sheet, setSheet] = useState<'export' | 'info' | null>(null);
+  const [sheet, setSheet] = useState<'export' | 'info' | 'bug' | null>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [importErr, setImportErr] = useState<string | null>(null);
   const [wipe, setWipe] = useState(false);
+  const [bugWhat, setBugWhat] = useState('');
+  const [bugScreen, setBugScreen] = useState('');
+
+  const openBug = () => {
+    setBugScreen(screenName(lastScreenPath()));
+    setSheet('bug');
+  };
+  const bugReport = (): BugReport => ({ what: bugWhat, screen: bugScreen, info: deviceInfo() });
+  const sendBug = () => {
+    openUrl(issueUrl(bugReport()));
+    setSheet(null);
+    setBugWhat('');
+    toast('GitHub 창에서 「Create」를 누르면 신고가 접수돼요');
+  };
+  const copyBug = async () => {
+    const r = bugReport();
+    const ok = await copyText(`${reportTitle(r)}\n\n${reportBody(r)}`);
+    toast(ok ? '복사했어요. 개발자에게 메시지로 보내 주세요' : '복사하지 못했어요');
+  };
 
   const doExport = async () => {
     const now = new Date();
@@ -116,6 +136,9 @@ export function SettingsScreen() {
 
       <section className={s.group}>
         <h2 className={s.groupTitle}>정보</h2>
+        <button type="button" className={s.row} onClick={openBug}>
+          <span>버그 신고</span><span className={s.meta}>›</span>
+        </button>
         <button type="button" className={s.row} onClick={() => setSheet('info')}>
           <span>앱 정보</span><span className={s.meta}>{__APP_VERSION__} ›</span>
         </button>
@@ -135,6 +158,23 @@ export function SettingsScreen() {
         <p className={s.small}>모든 데이터는 이 폰 안에만 저장돼요. 계정도 서버도 없어요.</p>
         <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
+      </Sheet>
+
+      <Sheet open={sheet === 'bug'} onClose={() => setSheet(null)} title="버그 신고">
+        <label className={u.field}>
+          <span className={u.label}>어떤 문제가 있었나요?</span>
+          <textarea className={s.textarea} rows={5} value={bugWhat} onChange={(e) => setBugWhat(e.target.value)} placeholder="무엇을 하다가, 어떻게 됐는지 적어 주세요" />
+        </label>
+        <label className={u.field}>
+          <span className={u.label}>어느 화면에서</span>
+          <input className={u.input} value={bugScreen} onChange={(e) => setBugScreen(e.target.value)} />
+        </label>
+        <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요.</p>
+        <div className={s.bugActions}>
+          <button type="button" className={u.primary} disabled={!bugWhat.trim()} onClick={sendBug}>GitHub에 올리기</button>
+          <button type="button" className={u.ghost} disabled={!bugWhat.trim()} onClick={() => void copyBug()}>내용 복사하기</button>
+        </div>
+        <p className={s.small}>GitHub에 올리려면 GitHub 계정이 필요해요. 계정이 없으면 내용을 복사해 개발자에게 보내 주세요.</p>
       </Sheet>
 
       <ConfirmDialog
