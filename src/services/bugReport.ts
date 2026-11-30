@@ -1,8 +1,11 @@
 /**
- * 버그 신고. 서버가 없으므로 GitHub 이슈 작성 화면을 내용이 채워진 채로 열어 줍니다.
- * 비밀 키는 쓰지 않습니다. GitHub 계정이 없는 사람은 내용을 복사해 개발자에게 보낼 수 있습니다.
+ * 버그 신고. 앱 안에서 계정 없이 바로 보냅니다.
+ * 받는 곳은 구글 Apps Script 중계(웹 앱)로, 받은 신고를 GitHub 이슈로 올립니다.
+ * GitHub 토큰은 중계 쪽 스크립트 속성에만 있고 앱에는 중계 주소만 들어갑니다.
+ * 코드: 프로젝트 파일 docs/버그신고-중계-코드.gs
  */
-export const REPO_URL = 'https://github.com/sansoll/my-favorites';
+/** 구글 Apps Script 웹 앱 주소. 비어 있으면 보내기 대신 복사만 할 수 있습니다. */
+export const RELAY_URL: string = 'https://script.google.com/macros/s/TEST/exec';
 /** 이슈 제목 앞에 붙는 말. 매일 확인 작업이 이 말로 신고를 찾습니다. */
 export const TITLE_PREFIX = '[버그 신고]';
 
@@ -76,18 +79,24 @@ export function reportBody(r: BugReport): string {
   ].join('\n');
 }
 
-/** GitHub 새 이슈 화면 주소. 템플릿이 bug 라벨을 붙입니다. */
-export function issueUrl(r: BugReport): string {
-  const q = new URLSearchParams({ template: 'bug-report.md', title: reportTitle(r), body: reportBody(r), labels: 'bug' });
-  return `${REPO_URL}/issues/new?${q.toString()}`;
-}
-
+export type SendResult = 'sent' | 'failed';
+/** 신고를 중계로 보냅니다. text/plain으로 보내서 브라우저의 사전 확인 요청 없이 갑니다. 테스트에서는 바꿔 끼웁니다. */
+export type ReportSender = (title: string, body: string) => Promise<SendResult>;
+const defaultSender: ReportSender = async (title, body) => {
+  if (!RELAY_URL) return 'failed';
+  try {
+    const res = await fetch(RELAY_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ title, body }) });
+    if (!res.ok) return 'failed';
+    const data = (await res.json()) as { ok?: boolean };
+    return data.ok ? 'sent' : 'failed';
+  } catch {
+    return 'failed';
+  }
+};
+let sender: ReportSender = defaultSender;
+export function sendReport(r: BugReport): Promise<SendResult> { return sender(reportTitle(r), reportBody(r)); }
 /** 테스트에서 바꿔 끼웁니다. */
-export type UrlOpener = (url: string) => void;
-const defaultOpener: UrlOpener = (url) => { window.open(url, '_blank', 'noopener'); };
-let opener: UrlOpener = defaultOpener;
-export function openUrl(url: string): void { opener(url); }
-export function setUrlOpener(o: UrlOpener | null): void { opener = o ?? defaultOpener; }
+export function setReportSender(x: ReportSender | null): void { sender = x ?? defaultSender; }
 
 export type TextCopier = (text: string) => Promise<boolean>;
 const defaultCopier: TextCopier = async (text) => {

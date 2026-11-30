@@ -1,12 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { closePresetDialog } from './helpers';
 
-test('설정 > 버그 신고 → 직전 화면·기기 정보가 담긴 GitHub 새 이슈 창이 열림', async ({ page }) => {
-  // 실제 GitHub로 나가지 않도록 창 열기를 가로챕니다.
-  await page.addInitScript(() => {
-    (window as unknown as { __opened: string[] }).__opened = [];
-    window.open = ((u: string) => { (window as unknown as { __opened: string[] }).__opened.push(String(u)); return null; }) as typeof window.open;
+test('설정 > 버그 신고 → 계정 없이 앱에서 바로 보냄(직전 화면·기기 정보 포함), 보안 정책에 막히지 않음', async ({ page }) => {
+  // 실제 중계로 보내지 않도록 가로채서 받은 내용을 확인합니다.
+  const got: { title: string; body: string }[] = [];
+  await page.route('https://script.google.com/**', async (route) => {
+    got.push(JSON.parse(route.request().postData() ?? '{}'));
+    await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '{"ok":true,"number":1}' });
   });
+  const cspErrors: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) cspErrors.push(m.text()); });
+
   await page.goto('./');
   await closePresetDialog(page);
   await page.getByRole('link', { name: '통계' }).click();
@@ -15,14 +19,14 @@ test('설정 > 버그 신고 → 직전 화면·기기 정보가 담긴 GitHub �
   const dlg = page.getByRole('dialog', { name: '버그 신고' });
   await expect(dlg.getByRole('textbox', { name: '어느 화면에서' })).toHaveValue('통계');
   await dlg.getByRole('textbox', { name: '어떤 문제가 있었나요?' }).fill('막대가 안 보여요');
-  await dlg.getByRole('button', { name: 'GitHub에 올리기' }).click();
-  const opened = await page.evaluate(() => (window as unknown as { __opened: string[] }).__opened);
-  expect(opened).toHaveLength(1);
-  const u = new URL(opened[0]);
-  expect(u.href).toContain('https://github.com/sansoll/my-favorites/issues/new');
-  expect(u.searchParams.get('title')).toBe('[버그 신고] 막대가 안 보여요');
-  const body = u.searchParams.get('body') ?? '';
-  expect(body).toContain('### 어느 화면에서\n통계');
-  expect(body).toMatch(/- 앱 버전: \d+\.\d+\.\d+/);
-  expect(body).toContain('홈 화면 앱으로 실행: 아니요');
+  await dlg.getByRole('button', { name: '보내기' }).click();
+  await expect(page.getByRole('status').filter({ hasText: '보냈어요. 알려 주셔서 고마워요' })).toBeVisible();
+  await expect(dlg).toBeHidden();
+
+  expect(got).toHaveLength(1);
+  expect(got[0].title).toBe('[버그 신고] 막대가 안 보여요');
+  expect(got[0].body).toContain('### 어느 화면에서\n통계');
+  expect(got[0].body).toMatch(/- 앱 버전: \d+\.\d+\.\d+/);
+  expect(got[0].body).toContain('홈 화면 앱으로 실행: 아니요');
+  expect(cspErrors).toEqual([]);
 });

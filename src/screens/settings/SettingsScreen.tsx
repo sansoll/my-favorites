@@ -6,7 +6,7 @@ import { listPresets } from '../../data/repo/presets';
 import { listRecurrings } from '../../data/repo/recurring';
 import { BackupError, exportFileName, exportText, importData, lastExportAt, readBackupFile, wipeAll, type BackupFile } from '../../data/backup';
 import { saveTextFile } from '../../services/file';
-import { copyText, deviceInfo, issueUrl, lastScreenPath, openUrl, reportBody, reportTitle, screenName, type BugReport } from '../../services/bugReport';
+import { copyText, deviceInfo, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
 import { CHEER_COLOR_KEY, CHEER_COLORS, DEFAULT_CHEER_COLOR } from '../../domain/cheer';
@@ -38,17 +38,24 @@ export function SettingsScreen() {
   const [wipe, setWipe] = useState(false);
   const [bugWhat, setBugWhat] = useState('');
   const [bugScreen, setBugScreen] = useState('');
+  const [bugState, setBugState] = useState<'idle' | 'sending' | 'failed'>('idle');
 
   const openBug = () => {
     setBugScreen(screenName(lastScreenPath()));
+    setBugState('idle');
     setSheet('bug');
   };
   const bugReport = (): BugReport => ({ what: bugWhat, screen: bugScreen, info: deviceInfo() });
-  const sendBug = () => {
-    openUrl(issueUrl(bugReport()));
-    setSheet(null);
-    setBugWhat('');
-    toast('GitHub 창에서 「Create」를 누르면 신고가 접수돼요');
+  const sendBug = async () => {
+    setBugState('sending');
+    if ((await sendReport(bugReport())) === 'sent') {
+      setSheet(null);
+      setBugWhat('');
+      setBugState('idle');
+      toast('보냈어요. 알려 주셔서 고마워요');
+    } else {
+      setBugState('failed');
+    }
   };
   const copyBug = async () => {
     const r = bugReport();
@@ -156,7 +163,7 @@ export function SettingsScreen() {
           <dt>버전</dt><dd>{__APP_VERSION__}{__PREVIEW__ ? ' (미리보기)' : ''}</dd>
         </dl>
         <p className={s.small}>모든 데이터는 이 폰 안에만 저장돼요. 계정도 서버도 없어요.</p>
-        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요.</p>
+        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 버그 신고를 보내면 적은 내용과 기기 정보가 개발자에게 가요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
       </Sheet>
 
@@ -170,11 +177,11 @@ export function SettingsScreen() {
           <input className={u.input} value={bugScreen} onChange={(e) => setBugScreen(e.target.value)} />
         </label>
         <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요.</p>
+        {bugState === 'failed' && <p className={u.error} role="alert">보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 계속 안 되면 내용을 복사해 개발자에게 보내 주세요.</p>}
         <div className={s.bugActions}>
-          <button type="button" className={u.primary} disabled={!bugWhat.trim()} onClick={sendBug}>GitHub에 올리기</button>
+          <button type="button" className={u.primary} disabled={!bugWhat.trim() || bugState === 'sending'} onClick={() => void sendBug()}>{bugState === 'sending' ? '보내는 중…' : '보내기'}</button>
           <button type="button" className={u.ghost} disabled={!bugWhat.trim()} onClick={() => void copyBug()}>내용 복사하기</button>
         </div>
-        <p className={s.small}>GitHub에 올리려면 GitHub 계정이 필요해요. 계정이 없으면 내용을 복사해 개발자에게 보내 주세요.</p>
       </Sheet>
 
       <ConfirmDialog
