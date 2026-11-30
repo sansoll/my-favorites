@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { closePresetDialog } from './helpers';
 
-test('정기 결제 추가 → 기록 탭 안내 → 앱을 다시 열어도 같은 달은 한 번만 (S3 일부)', async ({ page }) => {
+test('정기 결제 추가 → 기록 탭 안내 → 앱을 다시 열어도 같은 달은 한 번만 (U3 · S4 일부)', async ({ page }) => {
   // 결제일을 내일로 잡아 기록 탭 안내가 보이게 합니다.
   const tomorrow = await page.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.getDate(); });
   await page.goto('./');

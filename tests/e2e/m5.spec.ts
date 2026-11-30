@@ -8,7 +8,7 @@ const FAKE_KAKAO = `window.kakao = { maps: { load: (cb) => cb(), services: {
     ? cb([{ id: '8', place_name: 'KSPO DOME', road_address_name: '서울 송파구 올림픽로 424', address_name: '' }], 'OK')
     : cb([], 'ZERO_RESULT'); } } } };`;
 
-test('장소: 국내 검색 → 기록 → 상세에서 지도 링크, 해외 검색 (S1·U5)', async ({ page }) => {
+test('장소: 국내 검색 → 기록 → 상세에서 지도 링크, 해외 검색 (U5)', async ({ page }) => {
   await page.route('https://dapi.kakao.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: FAKE_KAKAO }));
   let osmCalls = 0;
   await page.route('https://nominatim.openstreetmap.org/**', (r) => {

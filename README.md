@@ -15,6 +15,7 @@
 > | [STORYBOARD.md](STORYBOARD.md) | 화면 구성과 이동 |
 > | [DESIGN.md](DESIGN.md) | 어떻게 만드는지 (기술, 데이터, 보안, 스토어 대비) |
 > | [PLAN.md](PLAN.md) | 작업 단위, 단위별 테스트, 일정 |
+> | [CHECKLIST.md](CHECKLIST.md) | 요구사항 확인표 (항목별 테스트) |
 
 ## 범위
 
