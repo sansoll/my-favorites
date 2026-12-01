@@ -42,6 +42,8 @@ export interface BackupBlob {
 }
 
 export const LAST_EXPORT_KEY = 'lastExportAt';
+/** 이 폰에만 의미가 있어 백업에 넣지 않고, 불러올 때도 이 폰 값을 지키는 설정 */
+export const LOCAL_KEYS = [LAST_EXPORT_KEY, 'drive'];
 
 export interface ExportOptions { withFiles?: boolean }
 
@@ -49,7 +51,7 @@ export async function exportData(db: FavoritesDB, now = new Date(), opts: Export
   const data = {} as BackupFile['data'];
   let blobs: Blob_[] = [];
   await db.transaction('r', [...EXPORT_STORES, 'blobs'].map((n) => db.table(n)), async () => {
-    for (const n of EXPORT_STORES) data[n] = (await db.table(n).toArray()).filter((row) => !(n === 'settings' && row.key === LAST_EXPORT_KEY));
+    for (const n of EXPORT_STORES) data[n] = (await db.table(n).toArray()).filter((row) => !(n === 'settings' && LOCAL_KEYS.includes(row.key)));
     if (opts.withFiles) blobs = await db.blobs.toArray();
   });
   const out: BackupFile = { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: now.toISOString(), data };
@@ -300,15 +302,16 @@ export async function importData(db: FavoritesDB, backup: BackupFile): Promise<v
       await db.blobs.bulkAdd(files);
     }
     const blobIds = new Set((await db.blobs.toCollection().primaryKeys()) as string[]);
-    const lastExport = await db.settings.get(LAST_EXPORT_KEY);
+    const local = (await db.settings.bulkGet(LOCAL_KEYS)).filter((r) => r !== undefined);
     for (const n of EXPORT_STORES) {
       await db.table(n).clear();
       let rows = backup.data[n];
+      if (n === 'settings') rows = rows.filter((r) => !LOCAL_KEYS.includes(r.key as string));
       if (n === 'targets') rows = rows.map((t) => (t.photoId && !blobIds.has(t.photoId as string) ? { ...t, photoId: undefined } : t));
       if (n === 'checkItems') rows = rows.map((c) => (c.cover ? { ...c, cover: pruneCover(c.cover as CoverLike, blobIds) } : c));
       await db.table(n).bulkAdd(rows);
     }
-    if (lastExport) await db.settings.put(lastExport);
+    if (local.length) await db.settings.bulkPut(local);
   });
   await ensureInitialData(db);
 }

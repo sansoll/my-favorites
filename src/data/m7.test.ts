@@ -213,13 +213,15 @@ describe('보안 (U7-4)', () => {
     for (const bad of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,<b>', 'file:///etc/passwd', 'vbscript:x', 'youtu.be/abc', '']) expect(safeUrl(bad)).toBeNull();
   });
 
-  it('CSP: 자기 자신·카카오·OpenStreetMap만 (버그 신고 중계는 보내기에만)', () => {
+  it('CSP: 자기 자신·카카오·OpenStreetMap·구글 로그인과 드라이브만 (버그 신고 중계는 보내기에만)', () => {
     const c = cspContent();
     expect(c).toContain("default-src 'self'");
     expect(c).toContain("object-src 'none'");
     const hosts = Object.values(CSP_DIRECTIVES).flat().filter((v) => v.startsWith('https://'));
     const relay = ['https://script.google.com', 'https://script.googleusercontent.com'];
-    for (const h of hosts) if (!relay.includes(h)) expect(h).toMatch(/kakao\.com$|daumcdn\.net$|kakaocdn\.net$|openstreetmap\.org$/);
+    for (const h of hosts) if (!relay.includes(h)) expect(h).toMatch(/kakao\.com$|daumcdn\.net$|kakaocdn\.net$|openstreetmap\.org$|^https:\/\/accounts\.google\.com$|^https:\/\/www\.googleapis\.com$/);
+    // 드라이브 API는 주고받기(connect)에만
+    for (const [k, v] of Object.entries(CSP_DIRECTIVES)) if (k !== 'connect-src') expect(v).not.toContain('https://www.googleapis.com');
     for (const [k, v] of Object.entries(CSP_DIRECTIVES)) if (k !== 'connect-src') for (const r of relay) expect(v).not.toContain(r);
     expect(CSP_DIRECTIVES['script-src']).not.toContain("'unsafe-inline'");
     expect(CSP_DIRECTIVES['script-src']).not.toContain("'unsafe-eval'");

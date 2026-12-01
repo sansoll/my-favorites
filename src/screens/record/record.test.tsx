@@ -7,6 +7,9 @@ import { listPresets } from '../../data/repo/presets';
 import { freshDb } from '../../test/db';
 import { setSetting } from '../../data/settings';
 import type { FavoritesDB } from '../../data/db';
+import { setDriveApi } from '../../services/drive';
+import { forgetToken } from '../../data/driveSync';
+import { markBasePresetsAsked } from '../../data/repo/presets';
 
 let db: FavoritesDB;
 // 튜토리얼은 tutorial.test.tsx에서 따로 봅니다.
@@ -144,5 +147,34 @@ describe('기록 화면 흐름 (U1-5, U1-6)', () => {
     await userEvent.type(within(sheet).getByRole('textbox', { name: '이름' }), '체험');
     await userEvent.click(within(sheet).getByRole('button', { name: '추가' }));
     await waitFor(async () => expect((await db.categories.where('targetId').equals(etc.id).toArray()).map((c) => c.name).sort()).toEqual(['기타', '체험']));
+  });
+});
+
+describe('구글 드라이브 백업 알림', () => {
+  afterEach(() => { setDriveApi(null); forgetToken(); });
+  it('연결돼 있고 하루가 지나면 기록 화면에 알림, 누르면 백업하고 사라짐', async () => {
+    await markBasePresetsAsked(db);
+    let uploads = 0;
+    setDriveApi({
+      available: () => true,
+      authorize: async () => ({ token: 't', expiresIn: 3600 }),
+      find: async () => null,
+      upload: async () => { uploads++; return { id: 'f1', modifiedTime: '', size: 1 }; },
+      download: async () => '',
+      revoke: async () => undefined,
+    });
+    await setSetting(db, 'drive', { connected: true, auto: true, lastBackupAt: Date.now() - 2 * 24 * 3600 * 1000 });
+    renderApp();
+    await userEvent.click(await screen.findByRole('button', { name: /구글 드라이브에 백업할 때예요/ }));
+    expect(await screen.findByText('구글 드라이브에 백업했어요')).toBeInTheDocument();
+    expect(uploads).toBe(1);
+    await waitFor(() => expect(screen.queryByRole('button', { name: /구글 드라이브에 백업할 때예요/ })).not.toBeInTheDocument());
+  });
+
+  it('클라이언트 ID가 없거나 연결 안 했으면 알림 없음', async () => {
+    await markBasePresetsAsked(db);
+    renderApp();
+    expect(await screen.findByRole('heading', { name: '기록' })).toBeInTheDocument();
+    expect(screen.queryByText(/구글 드라이브에 백업할 때예요/)).not.toBeInTheDocument();
   });
 });

@@ -42,3 +42,5 @@
   border: 1.5px solid var(--line); border-radius: 1.25rem; background: var(--bg); font-size: 0.875rem; font-weight: 700; white-space: nowrap;
 }
 .checkDot { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+button.notice { width: 100%; border: 0; font: inherit; font-size: 0.9375rem; text-align: left; cursor: pointer; }
+.noticeAction { font-weight: 700; color: var(--accent); }
