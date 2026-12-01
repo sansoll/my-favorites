@@ -47,7 +47,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: 'index.html',
         // 본 앱은 미리보기 주소를 가로채지 않습니다.
-        navigateFallbackDenylist: PREVIEW ? [/privacy\.html$/] : [/^\/my-favorites\/preview\//, /privacy\.html$/],
+        navigateFallbackDenylist: PREVIEW ? [/privacy\.html(\?.*)?$/] : [/^\/my-favorites\/preview\//, /privacy\.html(\?.*)?$/],
         cleanupOutdatedCaches: true,
       },
     }),
