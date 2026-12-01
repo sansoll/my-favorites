@@ -2,6 +2,11 @@
 
 PLAN.md 단계별로 `main`에 머지한 내용과 테스트 결과를 남깁니다. 최신이 위에 옵니다.
 
+## TWA 확인 파일 자리 준비 (#28)
+
+- 새 공개 저장소 `sansoll/sansoll.github.io`에 `.nojekyll`과 `.well-known/assetlinks.json`(빈 목록) 올림. https://sansoll.github.io/.well-known/assetlinks.json 이 200으로 열리고, 기존 앱 /my-favorites/ 는 그대로 열리는 것 확인.
+- DESIGN.md 9장에 위치와 지문 넣는 방법 기록. 문서만 바뀜.
+
 ## 처리방침에 연락 이메일 (#27)
 
 - 개인정보 처리방침의 연락처·삭제 요청에 이메일 sansoll714@gmail.com 추가(사용자 확인).
