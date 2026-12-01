@@ -8,7 +8,7 @@ import { BackupError, exportFileName, exportText, filesSize, importData, lastExp
 import { canShareFiles, saveTextFile, shareFile } from '../../services/file';
 import { Switch } from '../../components/Switch';
 import { DriveSection } from './DriveSection';
-import { copyText, deviceInfo, FEEDBACK_KINDS, kindOf, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport, type FeedbackKind } from '../../services/bugReport';
+import { copyText, deviceInfo, FEEDBACK_KINDS, kindOf, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport, type FeedbackKind, MAX_WHAT } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
 import { CHEER_COLOR_KEY, CHEER_COLORS, DEFAULT_CHEER_COLOR } from '../../domain/cheer';
@@ -245,7 +245,7 @@ export function SettingsScreen() {
         </div>
         <label className={u.field}>
           <span className={u.label}>{kindOf(bugKind).ask}</span>
-          <textarea className={s.textarea} rows={5} value={bugWhat} onChange={(e) => setBugWhat(e.target.value)} placeholder={kindOf(bugKind).hint} />
+          <textarea className={s.textarea} rows={5} maxLength={MAX_WHAT} value={bugWhat} onChange={(e) => setBugWhat(e.target.value)} placeholder={kindOf(bugKind).hint} />
         </label>
         {bugKind === 'bug' && (
           <label className={u.field}>
