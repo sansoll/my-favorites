@@ -14,6 +14,14 @@ export const FEEDBACK_KINDS = [
   { key: 'etc', name: '기타', ask: '하고 싶은 말', hint: '궁금한 점이나 하고 싶은 말을 적어 주세요' },
 ] as const;
 export type FeedbackKind = (typeof FEEDBACK_KINDS)[number]['key'];
+/** 한 번에 보낼 수 있는 글자 수(중계는 본문 6000자까지 받음) */
+export const MAX_WHAT = 3000;
+
+/** GitHub에서 다른 사람을 부르거나(@이름) 다른 이슈를 잇지(#번호) 않게 사이에 보이지 않는 글자를 넣습니다. */
+export function noMention(t: string): string {
+  return t.replace(/([@#])(?=[\w-])/g, '$1\u200b');
+}
+
 export function kindOf(k: FeedbackKind) { return FEEDBACK_KINDS.find((x) => x.key === k)!; }
 
 const SCREENS: [RegExp, string][] = [
@@ -64,7 +72,7 @@ export function deviceInfo(): DeviceInfo {
 export interface BugReport { kind: FeedbackKind; what: string; screen: string; info: DeviceInfo }
 
 export function reportTitle(r: BugReport): string {
-  const first = r.what.trim().split('\n')[0].slice(0, 40);
+  const first = noMention(r.what.trim().split('\n')[0].slice(0, 40));
   return `[${kindOf(r.kind).name}] ${first || r.screen}`;
 }
 
@@ -75,10 +83,10 @@ export function reportBody(r: BugReport): string {
     kindOf(r.kind).name,
     '',
     `### ${kindOf(r.kind).ask}`,
-    r.what.trim() || '(적지 않음)',
+    noMention(r.what.trim().slice(0, MAX_WHAT)) || '(적지 않음)',
     '',
     r.kind === 'bug' ? '### 어느 화면에서' : '### 보내기 전에 보던 화면',
-    r.screen,
+    noMention(r.screen.slice(0, 100)),
     '',
     '### 기기 정보 (자동으로 채움)',
     `- 앱 버전: ${i.version}${i.preview ? ' (미리보기)' : ''}`,

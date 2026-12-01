@@ -37,4 +37,13 @@ describe('의견 보내기 내용', () => {
     expect(reportBody(idea)).toContain('### 보내기 전에 보던 화면\n체크 달력');
     expect(reportTitle({ ...idea, kind: 'etc', what: '고마워요' })).toBe('[기타] 고마워요');
   });
+
+  it('보안: @이름·#번호는 GitHub에서 사람을 부르거나 이슈를 잇지 않게 끊고, 너무 긴 글은 자름', () => {
+    const r: BugReport = { kind: 'bug', what: '@octocat 보세요 #12 ' + 'ㄱ'.repeat(5000), screen: '기록', info };
+    const body = reportBody(r);
+    expect(body).not.toMatch(/@octocat|#12/);
+    expect(body).toContain('@\u200boctocat');
+    expect(body.length).toBeLessThan(3600);
+    expect(reportTitle(r)).not.toMatch(/@octocat/);
+  });
 });

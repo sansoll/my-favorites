@@ -268,7 +268,8 @@ describe('설정 › 구글 드라이브', () => {
     await userEvent.click(await screen.findByRole('button', { name: /구글 드라이브 자동 백업/ }));
     const dlg = await screen.findByRole('alertdialog', { name: '구글 드라이브에 백업이 있어요' });
     await userEvent.click(within(dlg).getByRole('button', { name: '나중에' }));
-    expect(await screen.findByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'false');
+    // 스위치가 먼저 보이고 저장한 값이 조금 늦게 반영될 수 있어 기다립니다(CI에서 가끔 실패하던 곳).
+    await waitFor(() => expect(screen.getByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'false'));
     expect(s.uploads).toBe(0);
   });
 });
