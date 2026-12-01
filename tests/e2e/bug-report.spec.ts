@@ -46,6 +46,6 @@ test('개인정보 처리방침: 앱 정보에서 열리고, 서비스 워커가
   await expect(policy.locator('body')).toContainText('비공개');
   await expect(policy.locator('body')).toContainText('모든 데이터 지우기');
   // 앱을 한 번 연 뒤(서비스 워커 설치 후) 바로 열어도 처리방침이 나옴
-  await page.goto('./privacy.html');
+  await page.goto('./privacy.html?from=store');
   await expect(page.getByRole('heading', { name: '개인정보 처리방침', level: 1 })).toBeVisible();
 });
