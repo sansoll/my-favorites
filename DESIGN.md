@@ -153,6 +153,7 @@ tests/e2e/      Playwright 시나리오
 ### 지금 정해 두는 것 (나중에 못 바꿈)
 
 - **앱 아이디:** `io.github.sansoll.myfavorites`. 스토어에 한 번 올리면 바꿀 수 없어서, 2단계 APK부터 이 이름으로 만듭니다.
+- **앱 연결 확인 파일(TWA):** `https://sansoll.github.io/.well-known/assetlinks.json` (저장소 `sansoll/sansoll.github.io`, Jekyll 끄는 `.nojekyll` 포함). 지금은 빈 목록 `[]`이고, 서명 키가 생기면 앱 아이디와 SHA-256 지문을 넣습니다. Play 앱 서명을 쓰면 Play Console의 '앱 서명 키 인증서' 지문도 함께 넣어야 Play에서 받은 앱에 주소창이 안 뜹니다.
 - **서명 키:** 2단계에서 APK 서명 키를 만들면 저장소에 올리지 않고 따로 안전하게 보관합니다. 키를 잃으면 같은 앱으로 업데이트할 수 없습니다.
 - **데이터 버전:** 저장 구조에 버전을 붙이고, 바뀔 때마다 옮기는 코드를 둡니다. 스토어 버전으로 갈아타도 기록이 이어지게 합니다.
 
