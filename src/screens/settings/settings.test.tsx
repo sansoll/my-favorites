@@ -108,6 +108,8 @@ describe('설정 화면 (U7-5)', () => {
     const dlg = screen.getByRole('dialog', { name: '앱 정보' });
     expect(dlg).toHaveTextContent(__APP_VERSION__);
     expect(dlg).toHaveTextContent('검색어');
+    expect(dlg).toHaveTextContent('비공개');
+    expect(within(dlg).getByRole('link', { name: /개인정보 처리방침/ })).toHaveAttribute('href', expect.stringMatching(/privacy\.html$/));
     expect(screen.getByText('구글 계정 연동').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -124,6 +126,8 @@ describe('설정 화면 (U7-5)', () => {
       await userEvent.click(await screen.findByRole('button', { name: /버그 신고/ }));
       const dlg = screen.getByRole('dialog', { name: '버그 신고' });
       expect(within(dlg).getByRole('textbox', { name: '어느 화면에서' })).toHaveValue('응원법');
+      expect(dlg).toHaveTextContent('개인정보는 적지 마세요');
+      expect(within(dlg).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', expect.stringMatching(/privacy\.html$/));
       const send = within(dlg).getByRole('button', { name: '보내기' });
       expect(send).toBeDisabled();
       await userEvent.type(within(dlg).getByRole('textbox', { name: '어떤 문제가 있었나요?' }), '곡이 안 열려요');

@@ -30,3 +30,22 @@ test('설정 > 버그 신고 → 계정 없이 앱에서 바로 보냄(직전 �
   expect(got[0].body).toContain('홈 화면 앱으로 실행: 아니요');
   expect(cspErrors).toEqual([]);
 });
+
+test('개인정보 처리방침: 앱 정보에서 열리고, 서비스 워커가 앱 화면으로 바꾸지 않음', async ({ page, context }) => {
+  await page.goto('./');
+  await closePresetDialog(page);
+  await page.getByRole('link', { name: '설정' }).click();
+  await page.getByRole('button', { name: /앱 정보/ }).click();
+  const [policy] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('dialog', { name: '앱 정보' }).getByRole('link', { name: /개인정보 처리방침/ }).click(),
+  ]);
+  await policy.waitForLoadState();
+  await expect(policy).toHaveURL(/\/my-favorites\/privacy\.html$/);
+  await expect(policy.getByRole('heading', { name: '개인정보 처리방침', level: 1 })).toBeVisible();
+  await expect(policy.locator('body')).toContainText('비공개');
+  await expect(policy.locator('body')).toContainText('모든 데이터 지우기');
+  // 앱을 한 번 연 뒤(서비스 워커 설치 후) 바로 열어도 처리방침이 나옴
+  await page.goto('./privacy.html');
+  await expect(page.getByRole('heading', { name: '개인정보 처리방침', level: 1 })).toBeVisible();
+});
