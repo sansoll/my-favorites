@@ -8,7 +8,7 @@ import { BackupError, exportFileName, exportText, filesSize, importData, lastExp
 import { canShareFiles, saveTextFile, shareFile } from '../../services/file';
 import { Switch } from '../../components/Switch';
 import { DriveSection } from './DriveSection';
-import { copyText, deviceInfo, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport } from '../../services/bugReport';
+import { copyText, deviceInfo, FEEDBACK_KINDS, kindOf, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport, type FeedbackKind } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
 import { CHEER_COLOR_KEY, CHEER_COLORS, DEFAULT_CHEER_COLOR } from '../../domain/cheer';
@@ -49,6 +49,7 @@ export function SettingsScreen() {
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [importErr, setImportErr] = useState<string | null>(null);
   const [wipe, setWipe] = useState(false);
+  const [bugKind, setBugKind] = useState<FeedbackKind>('bug');
   const [bugWhat, setBugWhat] = useState('');
   const [bugScreen, setBugScreen] = useState('');
   const [bugState, setBugState] = useState<'idle' | 'sending' | 'failed'>('idle');
@@ -58,7 +59,7 @@ export function SettingsScreen() {
     setBugState('idle');
     setSheet('bug');
   };
-  const bugReport = (): BugReport => ({ what: bugWhat, screen: bugScreen, info: deviceInfo() });
+  const bugReport = (): BugReport => ({ kind: bugKind, what: bugWhat, screen: bugScreen, info: deviceInfo() });
   const sendBug = async () => {
     setBugState('sending');
     if ((await sendReport(bugReport())) === 'sent') {
@@ -184,7 +185,7 @@ export function SettingsScreen() {
       <section className={s.group}>
         <h2 className={s.groupTitle}>정보</h2>
         <button type="button" className={s.row} onClick={openBug}>
-          <span>버그 신고</span><span className={s.meta}>›</span>
+          <span>의견 보내기</span><span className={s.meta}>오류 · 제안 ›</span>
         </button>
         <button type="button" className={s.row} onClick={() => setSheet('info')}>
           <span>앱 정보</span><span className={s.meta}>{__APP_VERSION__} ›</span>
@@ -230,22 +231,30 @@ export function SettingsScreen() {
           <dt>버전</dt><dd>{__APP_VERSION__}{__PREVIEW__ ? ' (미리보기)' : ''}</dd>
         </dl>
         <p className={s.small}>데이터는 이 폰 안에 저장돼요. 구글 드라이브 백업을 연결하면 내 구글 드라이브의 앱 전용 숨김 폴더에도 백업돼요. 개발자 서버는 없어요.</p>
-        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 버그 신고를 보내면 적은 내용과 기기 정보가 개발자만 볼 수 있는 비공개 저장소로 가요.</p>
+        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 의견을 보내면 적은 내용과 기기 정보가 개발자만 볼 수 있는 비공개 저장소로 가요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
         <a className={s.row} href={PRIVACY_URL} target="_blank" rel="noopener noreferrer"><span>개인정보 처리방침</span><span className={s.meta}>›</span></a>
       </Sheet>
 
-      <Sheet open={sheet === 'bug'} onClose={() => setSheet(null)} title="버그 신고">
+      <Sheet open={sheet === 'bug'} onClose={() => setSheet(null)} title="의견 보내기">
+        <p className={s.text}>불편한 점, 안 되는 것, 있으면 좋겠는 기능 무엇이든 알려 주세요.</p>
+        <div className={u.chips} role="radiogroup" aria-label="종류">
+          {FEEDBACK_KINDS.map((k) => (
+            <button key={k.key} type="button" role="radio" aria-checked={bugKind === k.key} className={`${u.chip} ${bugKind === k.key ? u.chipOn : ''}`} onClick={() => setBugKind(k.key)}>{k.name}</button>
+          ))}
+        </div>
         <label className={u.field}>
-          <span className={u.label}>어떤 문제가 있었나요?</span>
-          <textarea className={s.textarea} rows={5} value={bugWhat} onChange={(e) => setBugWhat(e.target.value)} placeholder="무엇을 하다가, 어떻게 됐는지 적어 주세요" />
+          <span className={u.label}>{kindOf(bugKind).ask}</span>
+          <textarea className={s.textarea} rows={5} value={bugWhat} onChange={(e) => setBugWhat(e.target.value)} placeholder={kindOf(bugKind).hint} />
         </label>
-        <label className={u.field}>
-          <span className={u.label}>어느 화면에서</span>
-          <input className={u.input} value={bugScreen} onChange={(e) => setBugScreen(e.target.value)} />
-        </label>
+        {bugKind === 'bug' && (
+          <label className={u.field}>
+            <span className={u.label}>어느 화면에서</span>
+            <input className={u.input} value={bugScreen} onChange={(e) => setBugScreen(e.target.value)} />
+          </label>
+        )}
         <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요. 이름·연락처 같은 개인정보는 적지 마세요.</p>
-        <p className={s.small}>신고는 개발자만 볼 수 있는 곳에 저장돼요. <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></p>
+        <p className={s.small}>보낸 내용은 개발자만 볼 수 있는 곳에 저장돼요. <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></p>
         {bugState === 'failed' && <p className={u.error} role="alert">보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 계속 안 되면 내용을 복사해 개발자에게 보내 주세요.</p>}
         <div className={s.bugActions}>
           <button type="button" className={u.primary} disabled={!bugWhat.trim() || bugState === 'sending'} onClick={() => void sendBug()}>{bugState === 'sending' ? '보내는 중…' : '보내기'}</button>
