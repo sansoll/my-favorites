@@ -9,7 +9,7 @@ import { addTarget, ensureInitialData, listCategories, listTargets } from '../..
 import { markBasePresetsAsked } from '../../data/repo/presets';
 import { saveRecord } from '../../data/repo/records';
 import { setFileSaver } from '../../services/file';
-import { setTextCopier, setUrlOpener } from '../../services/bugReport';
+import { setReportSender, setTextCopier } from '../../services/bugReport';
 import { freshDb } from '../../test/db';
 
 let db: FavoritesDB;
@@ -111,10 +111,11 @@ describe('설정 화면 (U7-5)', () => {
     expect(screen.getByText('구글 계정 연동').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('버그 신고: 직전 화면이 채워지고, GitHub 이슈 주소를 열거나 내용을 복사', async () => {
-    const opened: string[] = [];
+  it('버그 신고: 직전 화면이 채워지고, 계정 없이 앱에서 바로 보냄 / 실패하면 알림 / 내용 복사', async () => {
+    const sent: { title: string; body: string }[] = [];
     const copied: string[] = [];
-    setUrlOpener((u) => { opened.push(u); });
+    let result: 'sent' | 'failed' = 'failed';
+    setReportSender(async (title, body) => { sent.push({ title, body }); return result; });
     setTextCopier(async (t) => { copied.push(t); return true; });
     try {
       const router = renderApp('/cheer');
@@ -123,21 +124,27 @@ describe('설정 화면 (U7-5)', () => {
       await userEvent.click(await screen.findByRole('button', { name: /버그 신고/ }));
       const dlg = screen.getByRole('dialog', { name: '버그 신고' });
       expect(within(dlg).getByRole('textbox', { name: '어느 화면에서' })).toHaveValue('응원법');
-      const send = within(dlg).getByRole('button', { name: 'GitHub에 올리기' });
+      const send = within(dlg).getByRole('button', { name: '보내기' });
       expect(send).toBeDisabled();
       await userEvent.type(within(dlg).getByRole('textbox', { name: '어떤 문제가 있었나요?' }), '곡이 안 열려요');
       await userEvent.click(within(dlg).getByRole('button', { name: '내용 복사하기' }));
       await waitFor(() => expect(copied).toHaveLength(1));
       expect(copied[0]).toContain('[버그 신고] 곡이 안 열려요');
       expect(copied[0]).toContain('### 어느 화면에서\n응원법');
+
       await userEvent.click(send);
-      expect(opened).toHaveLength(1);
-      const u = new URL(opened[0]);
-      expect(u.pathname).toBe('/sansoll/my-favorites/issues/new');
-      expect(u.searchParams.get('body')).toContain('곡이 안 열려요');
-      expect(await screen.findByText(/Create.*누르면 신고가 접수돼요/)).toBeInTheDocument();
+      expect(await within(dlg).findByRole('alert')).toHaveTextContent('보내지 못했어요');
+      expect(within(dlg).getByRole('textbox', { name: '어떤 문제가 있었나요?' })).toHaveValue('곡이 안 열려요');
+
+      result = 'sent';
+      await userEvent.click(within(dlg).getByRole('button', { name: '보내기' }));
+      expect(await screen.findByText('보냈어요. 알려 주셔서 고마워요')).toBeInTheDocument();
+      expect(sent).toHaveLength(2);
+      expect(sent[1].title).toBe('[버그 신고] 곡이 안 열려요');
+      expect(sent[1].body).toContain('- 앱 버전:');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '버그 신고' })).toBeNull());
     } finally {
-      setUrlOpener(null);
+      setReportSender(null);
       setTextCopier(null);
     }
   });
