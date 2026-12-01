@@ -8,7 +8,8 @@ import { exportText } from '../../data/backup';
 import { addTarget, ensureInitialData, listCategories, listTargets } from '../../data/repo/lists';
 import { markBasePresetsAsked } from '../../data/repo/presets';
 import { saveRecord } from '../../data/repo/records';
-import { setFileSaver } from '../../services/file';
+import { setFileSaver, setFileSharer } from '../../services/file';
+import { savePhoto } from '../../data/repo/checks';
 import { setReportSender, setTextCopier } from '../../services/bugReport';
 import { freshDb } from '../../test/db';
 
@@ -21,7 +22,7 @@ beforeEach(async () => {
   saved = [];
   setFileSaver((name, text) => { saved.push({ name, text }); });
 });
-afterEach(() => setFileSaver(null));
+afterEach(() => { setFileSaver(null); setFileSharer(null); });
 
 function renderApp(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
@@ -46,18 +47,55 @@ describe('설정 화면 (U7-5)', () => {
     expect(router.state.location.pathname).toBe('/settings/recurring');
   });
 
-  it('내보내기 창 → 파일로 저장 → 마지막 내보낸 시각 표시', async () => {
+  it('백업 내보내기 창 → 이 폰에 저장 → 마지막 내보낸 시각 표시 (공유 못 하는 기기)', async () => {
     await seedOne();
     renderApp('/settings');
-    expect(await screen.findByRole('button', { name: /내보내기.*아직 안 함/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /내보내기/ }));
-    const dlg = screen.getByRole('dialog', { name: '내보내기' });
-    expect(dlg).toHaveTextContent('사진(대상 사진·달력 표지)과 글꼴 파일은 넣지 않아요');
-    await userEvent.click(within(dlg).getByRole('button', { name: '파일로 저장' }));
+    expect(await screen.findByRole('button', { name: /백업 내보내기.*아직 안 함/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /백업 내보내기/ }));
+    const dlg = screen.getByRole('dialog', { name: '백업 내보내기' });
+    expect(within(dlg).queryByRole('button', { name: /보내기 \(/ })).not.toBeInTheDocument();
+    expect(within(dlg).queryByRole('switch')).not.toBeInTheDocument();
+    await userEvent.click(within(dlg).getByRole('button', { name: '이 폰에 저장' }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].name).toMatch(/^my-favorites-\d{4}-\d{2}-\d{2}\.json$/);
     expect(JSON.parse(saved[0].text).data.records).toHaveLength(1);
-    expect(await screen.findByRole('button', { name: /내보내기.*마지막/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /백업 내보내기.*마지막/ })).toBeInTheDocument();
+  });
+
+  it('백업 보내기: 사진·글꼴 넣기(기본 켜짐)로 공유 창에 보냄, 끄면 사진 빠짐, 공유 못 하면 저장', async () => {
+    await seedOne();
+    await savePhoto(db, new Blob(['abc'], { type: 'image/jpeg' }), 10, 10);
+    const shared: { name: string; text: string }[] = [];
+    let result: 'shared' | 'unsupported' = 'shared';
+    setFileSharer(async (name, text) => { shared.push({ name, text }); return result; }, () => true);
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /백업 내보내기/ }));
+    let dlg = screen.getByRole('dialog', { name: '백업 내보내기' });
+    const sw = await within(dlg).findByRole('switch', { name: '사진·글꼴도 넣기' });
+    expect(sw).toHaveAttribute('aria-checked', 'true');
+    expect(dlg).toHaveTextContent('1개');
+    await userEvent.click(within(dlg).getByRole('button', { name: '보내기 (카카오톡·드라이브 등)' }));
+    expect(await screen.findByText('백업 파일을 보냈어요')).toBeInTheDocument();
+    expect(JSON.parse(shared[0].text).files).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: /백업 내보내기/ }));
+    dlg = screen.getByRole('dialog', { name: '백업 내보내기' });
+    await userEvent.click(within(dlg).getByRole('switch', { name: '사진·글꼴도 넣기' }));
+    result = 'unsupported';
+    await userEvent.click(within(dlg).getByRole('button', { name: '보내기 (카카오톡·드라이브 등)' }));
+    expect(await screen.findByText('보내기를 쓸 수 없어 다운로드 폴더에 저장했어요')).toBeInTheDocument();
+    expect(JSON.parse(shared[1].text)).not.toHaveProperty('files');
+    expect(saved).toHaveLength(1);
+  });
+
+  it('폰 바꿀 때 데이터 옮기기 안내 → 백업 내보내기로 이어짐', async () => {
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /폰 바꿀 때 데이터 옮기기/ }));
+    const dlg = screen.getByRole('dialog', { name: '폰 바꿀 때 데이터 옮기기' });
+    expect(dlg).toHaveTextContent('백업 불러오기');
+    expect(dlg).toHaveTextContent('Play 스토어 앱');
+    await userEvent.click(within(dlg).getByRole('button', { name: '지금 백업 내보내기' }));
+    expect(screen.getByRole('dialog', { name: '백업 내보내기' })).toBeInTheDocument();
   });
 
   it('불러오기: 파일 고르기 → 덮어쓰기 확인 → 바뀜, 취소하면 그대로', async () => {
@@ -94,7 +132,7 @@ describe('설정 화면 (U7-5)', () => {
     const router = renderApp('/settings');
     await userEvent.click(await screen.findByRole('button', { name: /모든 데이터 지우기/ }));
     const dlg = screen.getByRole('alertdialog', { name: '모든 데이터를 지울까요?' });
-    expect(dlg).toHaveTextContent('내보낸 파일이 없으면 되돌릴 수 없어요');
+    expect(dlg).toHaveTextContent('백업 파일이 없으면 되돌릴 수 없어요');
     await userEvent.click(within(dlg).getByRole('button', { name: '모두 지우기' }));
     expect(await screen.findByText('모든 데이터를 지웠어요')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');

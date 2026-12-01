@@ -1,5 +1,5 @@
 import { BACKUP_VERSION, BackupError, EXPORT_STORES, MAX_IMPORT_BYTES, exportData, exportFileName, exportText, importData, lastExportAt, parseBackup, readBackupFile, validateBackup, wipeAll } from './backup';
-import { STORE_NAMES, type FavoritesDB } from './db';
+import { FavoritesDB, STORE_NAMES } from './db';
 import { addTarget, ensureInitialData, listCategories, listDetails, listTargets } from './repo/lists';
 import { createBasePresets, listPresets } from './repo/presets';
 import { saveRecord } from './repo/records';
@@ -75,6 +75,57 @@ describe('내보내기 (U7-1)', () => {
     expect((await db.targets.get(a.id))?.photoId).toBe(photo);
     expect((await db.checkItems.toArray())[0].cover?.all).toBe(photo);
     expect(await db.blobs.count()).toBe(1);
+  });
+});
+
+describe('사진·글꼴 함께 옮기기 (폰 바꿀 때)', () => {
+  it('사진·글꼴을 넣어 내보내면 빈 새 폰에서도 사진·표지·글꼴이 그대로', async () => {
+    const { a, photo } = await seed();
+    await db.blobs.add({ id: 'font1', kind: 'font', name: '내 글꼴', data: new Blob([new Uint8Array([0, 1, 2, 250, 255])], { type: 'font/ttf' }) });
+    await setSetting(db, 'font', 'font1');
+    const text = await exportText(db, new Date(), { withFiles: true });
+    const parsed = JSON.parse(text);
+    expect(parsed.version).toBe(BACKUP_VERSION);
+    expect(parsed.files).toHaveLength(2);
+
+    const phone2 = new FavoritesDB(`new-phone-${Math.random()}`);
+    await ensureInitialData(phone2);
+    await importData(phone2, parseBackup(text));
+    expect((await phone2.targets.get(a.id))?.photoId).toBe(photo);
+    expect((await phone2.checkItems.toArray())[0].cover?.all).toBe(photo);
+    // 테스트용 저장소는 Blob 내용을 담지 못해 내용 비교는 브라우저 시험(e2e m7)에서 합니다.
+    expect(await phone2.blobs.get(photo)).toMatchObject({ kind: 'photo', width: 10, height: 10 });
+    expect(await phone2.blobs.get('font1')).toMatchObject({ kind: 'font', name: '내 글꼴' });
+    expect(await phone2.settings.get('font')).toMatchObject({ value: 'font1' });
+  });
+
+  it('사진을 빼고 내보내면 files 칸이 없고, 불러와도 이 폰의 사진은 남음', async () => {
+    await seed();
+    const text = await exportText(db);
+    expect(JSON.parse(text)).not.toHaveProperty('files');
+    await importData(db, parseBackup(text));
+    expect(await db.blobs.count()).toBe(1);
+  });
+
+  it('사진이 든 파일을 불러오면 이 폰의 예전 사진은 파일 내용으로 바뀜', async () => {
+    await seed();
+    const text = await exportText(db, new Date(), { withFiles: true });
+    await savePhoto(db, new Blob(['old'], { type: 'image/jpeg' }), 1, 1);
+    expect(await db.blobs.count()).toBe(2);
+    await importData(db, parseBackup(text));
+    expect(await db.blobs.count()).toBe(1);
+  });
+
+  it('사진 항목이 틀리면 거부, 낯선 형식(SVG)은 형식만 비움', async () => {
+    await seed();
+    const f = JSON.parse(await exportText(db, new Date(), { withFiles: true }));
+    const bad1 = structuredClone(f); bad1.files[0].base64 = '<script>';
+    const bad2 = structuredClone(f); bad2.files[0].kind = 'html';
+    const bad3 = structuredClone(f); bad3.files.push(bad3.files[0]);
+    const bad4 = structuredClone(f); bad4.files = 'x';
+    for (const b of [bad1, bad2, bad3, bad4]) expect(() => validateBackup(b)).toThrow(BackupError);
+    const svg = structuredClone(f); svg.files[0].type = 'image/svg+xml';
+    expect(validateBackup(svg).files![0].type).toBe('');
   });
 });
 

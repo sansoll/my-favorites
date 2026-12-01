@@ -20,3 +20,5 @@ button.row { width: 100%; background: none; border: 0; border-bottom: 1px solid 
 .textarea { padding: 0.625rem 0.75rem; border: 1.5px solid var(--line); border-radius: 0.75rem; background: var(--bg); font: inherit; font-size: 1rem; line-height: 1.6; resize: vertical; }
 .textarea:focus { border-color: var(--accent); outline: none; }
 .bugActions { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.25rem 0 0.75rem; }
+.sub { display: block; font-size: 0.8125rem; color: var(--text-sub); }
+.steps { margin: 0 0 0.75rem; padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.9375rem; line-height: 1.55; color: var(--text); }
