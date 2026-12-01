@@ -17,6 +17,9 @@ import { useToast } from '../../components/Toast';
 import u from '../../components/ui.module.css';
 import s from './Settings.module.css';
 
+/** 개인정보 처리방침 페이지(public/privacy.html). 스토어에 내는 주소와 같습니다. */
+export const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
+
 function formatDateTime(ms: number): string {
   const d = new Date(ms);
   return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -163,8 +166,9 @@ export function SettingsScreen() {
           <dt>버전</dt><dd>{__APP_VERSION__}{__PREVIEW__ ? ' (미리보기)' : ''}</dd>
         </dl>
         <p className={s.small}>모든 데이터는 이 폰 안에만 저장돼요. 계정도 서버도 없어요.</p>
-        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 버그 신고를 보내면 적은 내용과 기기 정보가 개발자에게 가요.</p>
+        <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 버그 신고를 보내면 적은 내용과 기기 정보가 개발자만 볼 수 있는 비공개 저장소로 가요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
+        <a className={s.row} href={PRIVACY_URL} target="_blank" rel="noopener noreferrer"><span>개인정보 처리방침</span><span className={s.meta}>›</span></a>
       </Sheet>
 
       <Sheet open={sheet === 'bug'} onClose={() => setSheet(null)} title="버그 신고">
@@ -176,7 +180,8 @@ export function SettingsScreen() {
           <span className={u.label}>어느 화면에서</span>
           <input className={u.input} value={bugScreen} onChange={(e) => setBugScreen(e.target.value)} />
         </label>
-        <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요.</p>
+        <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요. 이름·연락처 같은 개인정보는 적지 마세요.</p>
+        <p className={s.small}>신고는 개발자만 볼 수 있는 곳에 저장돼요. <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></p>
         {bugState === 'failed' && <p className={u.error} role="alert">보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 계속 안 되면 내용을 복사해 개발자에게 보내 주세요.</p>}
         <div className={s.bugActions}>
           <button type="button" className={u.primary} disabled={!bugWhat.trim() || bugState === 'sending'} onClick={() => void sendBug()}>{bugState === 'sending' ? '보내는 중…' : '보내기'}</button>
