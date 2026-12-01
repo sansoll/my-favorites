@@ -184,7 +184,7 @@ export function ThemeScreen() {
             <input type="file" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" className="sr-only" aria-label="글꼴 파일" onChange={(e) => void pickFont(e)} />
           </label>
           {fontErr && <p className={u.error} role="alert">{fontErr}</p>}
-          <p className={u.hint}>폰에 있는 글꼴 파일(.ttf, .otf, .woff2)을 넣어요. 고른 글꼴은 앱 전체에 바로 적용돼요. 글꼴 파일은 내보내기에 들어가지 않아요.</p>
+          <p className={u.hint}>폰에 있는 글꼴 파일(.ttf, .otf, .woff2)을 넣어요. 고른 글꼴은 앱 전체에 바로 적용돼요. 백업 내보내기에서 사진·글꼴도 넣기를 켜면 백업 파일에 함께 들어가요.</p>
         </div>
       </Sheet>
 

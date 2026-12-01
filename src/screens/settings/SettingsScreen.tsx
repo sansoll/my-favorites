@@ -4,8 +4,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getDb } from '../../data/db';
 import { listPresets } from '../../data/repo/presets';
 import { listRecurrings } from '../../data/repo/recurring';
-import { BackupError, exportFileName, exportText, importData, lastExportAt, readBackupFile, wipeAll, type BackupFile } from '../../data/backup';
-import { saveTextFile } from '../../services/file';
+import { BackupError, exportFileName, exportText, filesSize, importData, lastExportAt, readBackupFile, wipeAll, type BackupFile } from '../../data/backup';
+import { canShareFiles, saveTextFile, shareFile } from '../../services/file';
+import { Switch } from '../../components/Switch';
 import { copyText, deviceInfo, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
@@ -19,6 +20,11 @@ import s from './Settings.module.css';
 
 /** 개인정보 처리방침 페이지(public/privacy.html). 스토어에 내는 주소와 같습니다. */
 export const PRIVACY_URL = `${import.meta.env.BASE_URL}privacy.html`;
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))}KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
+}
 
 function formatDateTime(ms: number): string {
   const d = new Date(ms);
@@ -35,7 +41,10 @@ export function SettingsScreen() {
   const themeName = useLiveQuery(async () => (await activeTheme(getDb())).name, []) ?? '';
   const cheerColor = useLiveQuery(() => getSetting<string>(getDb(), CHEER_COLOR_KEY, DEFAULT_CHEER_COLOR), []) ?? DEFAULT_CHEER_COLOR;
   const fileRef = useRef<HTMLInputElement>(null);
-  const [sheet, setSheet] = useState<'export' | 'info' | 'bug' | null>(null);
+  const files = useLiveQuery(() => filesSize(getDb()), []);
+  const [withFiles, setWithFiles] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<'export' | 'move' | 'info' | 'bug' | null>(null);
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [importErr, setImportErr] = useState<string | null>(null);
   const [wipe, setWipe] = useState(false);
@@ -66,11 +75,32 @@ export function SettingsScreen() {
     toast(ok ? '복사했어요. 개발자에게 메시지로 보내 주세요' : '복사하지 못했어요');
   };
 
-  const doExport = async () => {
+  const makeBackup = async () => {
     const now = new Date();
-    saveTextFile(exportFileName(now), await exportText(getDb(), now));
-    setSheet(null);
-    toast('내보냈어요. 다운로드 폴더를 확인해 주세요');
+    const text = await exportText(getDb(), now, { withFiles: withFiles && (files?.count ?? 0) > 0 });
+    return { name: exportFileName(now), text };
+  };
+  const doSave = async () => {
+    setBusy(true);
+    try {
+      const { name, text } = await makeBackup();
+      saveTextFile(name, text);
+      setSheet(null);
+      toast('저장했어요. 다운로드 폴더를 확인해 주세요');
+    } finally { setBusy(false); }
+  };
+  const doShare = async () => {
+    setBusy(true);
+    try {
+      const { name, text } = await makeBackup();
+      const r = await shareFile(name, text);
+      if (r === 'cancelled') return;
+      if (r === 'unsupported') {
+        saveTextFile(name, text);
+        toast('보내기를 쓸 수 없어 다운로드 폴더에 저장했어요');
+      } else toast('백업 파일을 보냈어요');
+      setSheet(null);
+    } finally { setBusy(false); }
   };
 
   const pickFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -128,13 +158,17 @@ export function SettingsScreen() {
 
       <section className={s.group}>
         <h2 className={s.groupTitle}>데이터</h2>
+        <button type="button" className={s.row} onClick={() => setSheet('move')}>
+          <span>폰 바꿀 때 데이터 옮기기</span><span className={s.meta}>방법 보기 ›</span>
+        </button>
         <button type="button" className={s.row} onClick={() => setSheet('export')}>
-          <span>내보내기 (JSON)</span><span className={s.meta}>{lastExport ? `마지막 ${formatDateTime(lastExport)}` : '아직 안 함'} ›</span>
+          <span>백업 내보내기</span><span className={s.meta}>{lastExport ? `마지막 ${formatDateTime(lastExport)}` : '아직 안 함'} ›</span>
         </button>
         <button type="button" className={s.row} onClick={() => fileRef.current?.click()}>
-          <span>불러오기</span><span className={s.meta}>파일 고르기 ›</span>
+          <span>백업 불러오기</span><span className={s.meta}>파일 고르기 ›</span>
         </button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className={s.hidden} aria-label="불러올 파일" tabIndex={-1} onChange={(e) => void pickFile(e)} />
+        {/* 드라이브·카톡에서 받은 파일은 형식이 제각각이라 고르는 창에서 거르지 않고, 내용으로 검사합니다. */}
+        <input ref={fileRef} type="file" className={s.hidden} aria-label="불러올 파일" tabIndex={-1} onChange={(e) => void pickFile(e)} />
         {importErr && <p className={u.error} role="alert">{importErr}</p>}
         <button type="button" className={`${s.row} ${s.danger}`} onClick={() => setWipe(true)}>
           <span>모든 데이터 지우기</span><span className={s.meta}>›</span>
@@ -154,10 +188,31 @@ export function SettingsScreen() {
         </button>
       </section>
 
-      <Sheet open={sheet === 'export'} onClose={() => setSheet(null)} title="내보내기">
-        <p className={s.text}>기록, 목록, 정기 결제, 체크 달력, 장소, 응원법, 테마, 설정을 JSON 파일 하나로 저장해요.</p>
-        <p className={s.small}>사진(대상 사진·달력 표지)과 글꼴 파일은 넣지 않아요. 파일은 이 폰의 다운로드 폴더에 저장돼요.</p>
-        <button type="button" className={u.primary} onClick={() => void doExport()}>파일로 저장</button>
+      <Sheet open={sheet === 'export'} onClose={() => setSheet(null)} title="백업 내보내기">
+        <p className={s.text}>기록, 목록, 정기 결제, 체크 달력, 장소, 응원법, 테마, 설정을 백업 파일 하나로 만들어요.</p>
+        {(files?.count ?? 0) > 0 && (
+          <div className={s.row}>
+            <span>사진·글꼴도 넣기<span className={s.sub}>{files!.count}개, 약 {formatSize(files!.bytes)}</span></span>
+            <Switch checked={withFiles} onChange={setWithFiles} label="사진·글꼴도 넣기" />
+          </div>
+        )}
+        <div className={s.bugActions}>
+          {canShareFiles() && <button type="button" className={u.primary} disabled={busy} onClick={() => void doShare()}>보내기 (카카오톡·드라이브 등)</button>}
+          <button type="button" className={canShareFiles() ? u.ghost : u.primary} disabled={busy} onClick={() => void doSave()}>이 폰에 저장</button>
+        </div>
+        <p className={s.small}>폰을 바꾸거나 잃어버려도 되찾을 수 있게, 카카오톡 나와의 채팅이나 구글 드라이브처럼 폰 밖으로 보내 두세요. 새 폰에서는 설정 › 백업 불러오기로 이 파일을 고르면 돼요.</p>
+      </Sheet>
+
+      <Sheet open={sheet === 'move'} onClose={() => setSheet(null)} title="폰 바꿀 때 데이터 옮기기">
+        <p className={s.text}>데이터는 계정 없이 이 폰에만 있어서, 백업 파일로 옮겨요.</p>
+        <ol className={s.steps}>
+          <li><b>지금 폰</b>에서 설정 › 백업 내보내기 › 보내기를 눌러 카카오톡 나와의 채팅이나 구글 드라이브로 보내요. 사진·글꼴도 넣기를 켜 두면 사진도 같이 가요.</li>
+          <li><b>새 폰</b>에 앱을 설치하고, 카카오톡이나 드라이브에서 그 파일을 내려받아요.</li>
+          <li>새 폰 앱에서 설정 › 백업 불러오기를 누르고 받은 파일을 고르면 끝이에요.</li>
+        </ol>
+        <p className={s.small}>불러오면 새 폰에 있던 데이터는 백업 내용으로 바뀌어요. 파일 이름은 my-favorites-날짜로 시작해요(.json 또는 .txt).</p>
+        <p className={s.small}>같은 폰에서 크롬으로 쓰던 앱과 Play 스토어 앱은 보통 데이터를 같이 써요. 스토어 앱이 비어 보이면 같은 방법으로 옮겨 주세요.</p>
+        <button type="button" className={u.primary} onClick={() => setSheet('export')}>지금 백업 내보내기</button>
       </Sheet>
 
       <Sheet open={sheet === 'info'} onClose={() => setSheet(null)} title="앱 정보">
@@ -200,7 +255,7 @@ export function SettingsScreen() {
       <ConfirmDialog
         open={wipe}
         title="모든 데이터를 지울까요?"
-        body="기록, 목록, 체크 달력, 응원법, 테마가 모두 지워지고 처음 상태가 돼요. 내보낸 파일이 없으면 되돌릴 수 없어요."
+        body="기록, 목록, 체크 달력, 응원법, 테마가 모두 지워지고 처음 상태가 돼요. 백업 파일이 없으면 되돌릴 수 없어요."
         confirmLabel="모두 지우기"
         onConfirm={() => void doWipe()}
         onCancel={() => setWipe(false)}
