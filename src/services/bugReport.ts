@@ -4,8 +4,8 @@
  * GitHub 토큰은 중계 쪽 스크립트 속성에만 있고 앱에는 중계 주소만 들어갑니다.
  * 코드: 프로젝트 파일 docs/버그신고-중계-코드.gs
  */
-/** 구글 Apps Script 웹 앱 주소. 비어 있으면 보내기 대신 복사만 할 수 있습니다. */
-export const RELAY_URL: string = 'https://script.google.com/macros/s/TEST/exec';
+/** 구글 Apps Script 웹 앱 주소(사용자 구글 계정의 「내가 좋아하는 것들 - 버그 신고 중계」). */
+export const RELAY_URL: string = 'https://script.google.com/macros/s/AKfycbzqKYAp5QdFsyVSbL7_plIQtyMaCQ0gUtU5Pw2-sb78xhVF52FsMENBcgLgcsAdT78t/exec';
 /** 이슈 제목 앞에 붙는 말. 매일 확인 작업이 이 말로 신고를 찾습니다. */
 export const TITLE_PREFIX = '[버그 신고]';
 
