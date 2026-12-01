@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Outlet, useLocation, useMatches } from 'react-router-dom';
 import { noteScreen } from '../services/bugReport';
 import { FirstRun } from './FirstRun';
+import { DriveAuto } from './DriveAuto';
 import { ThemeApplier } from './ThemeApplier';
 import { TabBar } from './TabBar';
 import s from './Layout.module.css';
@@ -21,6 +22,7 @@ export function Layout() {
       <FirstRun />
       <ThemeApplier />
       <KeyboardDismiss />
+      <DriveAuto />
     </div>
   );
 }

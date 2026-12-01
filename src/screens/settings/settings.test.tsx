@@ -12,6 +12,8 @@ import { setFileSaver, setFileSharer } from '../../services/file';
 import { savePhoto } from '../../data/repo/checks';
 import { setReportSender, setTextCopier } from '../../services/bugReport';
 import { freshDb } from '../../test/db';
+import { setDriveApi, type DriveApi } from '../../services/drive';
+import { forgetToken } from '../../data/driveSync';
 
 let db: FavoritesDB;
 let saved: { name: string; text: string }[];
@@ -148,7 +150,7 @@ describe('설정 화면 (U7-5)', () => {
     expect(dlg).toHaveTextContent('검색어');
     expect(dlg).toHaveTextContent('비공개');
     expect(within(dlg).getByRole('link', { name: /개인정보 처리방침/ })).toHaveAttribute('href', expect.stringMatching(/privacy\.html$/));
-    expect(screen.getByText('구글 계정 연동').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('구글 드라이브 자동 백업').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('버그 신고: 직전 화면이 채워지고, 계정 없이 앱에서 바로 보냄 / 실패하면 알림 / 내용 복사', async () => {
@@ -201,5 +203,62 @@ describe('보안: 글은 글자로만 (U7-4)', () => {
     expect(document.querySelector('img[src="x"]')).toBeNull();
     expect(document.querySelector('main script, #root script')).toBeNull();
     expect((window as unknown as { __xss?: number }).__xss).toBeUndefined();
+  });
+});
+
+describe('설정 › 구글 드라이브', () => {
+  function fake(file: string | null = null) {
+    const s = { file, uploads: 0 };
+    const api: DriveApi = {
+      available: () => true,
+      authorize: async () => ({ token: 't', expiresIn: 3600 }),
+      find: async () => (s.file ? { id: 'f1', modifiedTime: '2026-11-30T12:00:00Z', size: 1 } : null),
+      upload: async (_t, text) => { s.uploads++; s.file = text; return { id: 'f1', modifiedTime: '2026-12-01T00:00:00Z', size: 1 }; },
+      download: async () => s.file!,
+      revoke: async () => undefined,
+    };
+    setDriveApi(api);
+    return s;
+  }
+  afterEach(() => { setDriveApi(null); forgetToken(); });
+
+  it('클라이언트 ID가 없으면 준비 중으로 보임', async () => {
+    setDriveApi({ ...(await import('../../services/drive')).googleDrive, available: () => false });
+    renderApp('/settings');
+    expect(await screen.findByText('준비 중')).toBeInTheDocument();
+  });
+
+  it('연결 → 드라이브가 비어 있으면 바로 백업, 지금 백업·자동 백업 스위치가 보임', async () => {
+    await seedOne();
+    const s = fake();
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /구글 드라이브 자동 백업/ }));
+    expect(await screen.findByText('연결했어요. 구글 드라이브에 백업했어요')).toBeInTheDocument();
+    expect(s.uploads).toBe(1);
+    expect(await screen.findByRole('button', { name: /지금 백업.*마지막/ })).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('새 폰: 드라이브에 백업이 있으면 불러올지 묻고, 불러오면 데이터가 바뀜', async () => {
+    await seedOne('가수 B');
+    const text = await exportText(db);
+    await seedOne('가수 C');
+    fake(text);
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /구글 드라이브 자동 백업/ }));
+    const dlg = await screen.findByRole('alertdialog', { name: '구글 드라이브에 백업이 있어요' });
+    await userEvent.click(within(dlg).getByRole('button', { name: '불러오기' }));
+    expect(await screen.findByText('불러왔어요. 기록 1건')).toBeInTheDocument();
+    expect((await listTargets(db)).map((t) => t.name)).not.toContain('가수 C');
+  });
+
+  it('새 폰에서 나중에를 고르면 드라이브 백업을 덮어쓰지 않게 자동 백업을 끔', async () => {
+    const s = fake('{"app":"my-favorites"}');
+    renderApp('/settings');
+    await userEvent.click(await screen.findByRole('button', { name: /구글 드라이브 자동 백업/ }));
+    const dlg = await screen.findByRole('alertdialog', { name: '구글 드라이브에 백업이 있어요' });
+    await userEvent.click(within(dlg).getByRole('button', { name: '나중에' }));
+    expect(await screen.findByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'false');
+    expect(s.uploads).toBe(0);
   });
 });

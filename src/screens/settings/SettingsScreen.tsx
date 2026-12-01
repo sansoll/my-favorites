@@ -7,6 +7,7 @@ import { listRecurrings } from '../../data/repo/recurring';
 import { BackupError, exportFileName, exportText, filesSize, importData, lastExportAt, readBackupFile, wipeAll, type BackupFile } from '../../data/backup';
 import { canShareFiles, saveTextFile, shareFile } from '../../services/file';
 import { Switch } from '../../components/Switch';
+import { DriveSection } from './DriveSection';
 import { copyText, deviceInfo, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
 import { getSetting, setSetting } from '../../data/settings';
@@ -173,9 +174,11 @@ export function SettingsScreen() {
         <button type="button" className={`${s.row} ${s.danger}`} onClick={() => setWipe(true)}>
           <span>모든 데이터 지우기</span><span className={s.meta}>›</span>
         </button>
-        <div className={`${s.row} ${s.off}`} aria-disabled="true">
-          <span>구글 계정 연동</span><span className={s.meta}>2단계</span>
-        </div>
+      </section>
+
+      <section className={s.group}>
+        <h2 className={s.groupTitle}>구글 드라이브</h2>
+        <DriveSection />
       </section>
 
       <section className={s.group}>
@@ -204,7 +207,13 @@ export function SettingsScreen() {
       </Sheet>
 
       <Sheet open={sheet === 'move'} onClose={() => setSheet(null)} title="폰 바꿀 때 데이터 옮기기">
-        <p className={s.text}>데이터는 계정 없이 이 폰에만 있어서, 백업 파일로 옮겨요.</p>
+        <p className={s.text}>데이터는 이 폰에만 있어서, 구글 드라이브나 백업 파일로 옮겨요.</p>
+        <h3 className={s.stepTitle}>구글 드라이브로 (쉬움)</h3>
+        <ol className={s.steps}>
+          <li><b>지금 폰</b>에서 설정 › 구글 드라이브 자동 백업을 연결해요. 연결하면 바로 백업되고, 그 뒤로 하루 한 번 백업돼요.</li>
+          <li><b>새 폰</b>에서 앱을 설치하고 같은 구글 계정으로 연결하면 "드라이브에 백업이 있어요"가 떠요. 불러오기를 누르면 끝이에요.</li>
+        </ol>
+        <h3 className={s.stepTitle}>백업 파일로</h3>
         <ol className={s.steps}>
           <li><b>지금 폰</b>에서 설정 › 백업 내보내기 › 보내기를 눌러 카카오톡 나와의 채팅이나 구글 드라이브로 보내요. 사진·글꼴도 넣기를 켜 두면 사진도 같이 가요.</li>
           <li><b>새 폰</b>에 앱을 설치하고, 카카오톡이나 드라이브에서 그 파일을 내려받아요.</li>
@@ -220,7 +229,7 @@ export function SettingsScreen() {
           <dt>이름</dt><dd>내가 좋아하는 것들</dd>
           <dt>버전</dt><dd>{__APP_VERSION__}{__PREVIEW__ ? ' (미리보기)' : ''}</dd>
         </dl>
-        <p className={s.small}>모든 데이터는 이 폰 안에만 저장돼요. 계정도 서버도 없어요.</p>
+        <p className={s.small}>데이터는 이 폰 안에 저장돼요. 구글 드라이브 백업을 연결하면 내 구글 드라이브의 앱 전용 숨김 폴더에도 백업돼요. 개발자 서버는 없어요.</p>
         <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 버그 신고를 보내면 적은 내용과 기기 정보가 개발자만 볼 수 있는 비공개 저장소로 가요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
         <a className={s.row} href={PRIVACY_URL} target="_blank" rel="noopener noreferrer"><span>개인정보 처리방침</span><span className={s.meta}>›</span></a>

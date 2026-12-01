@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
+import { backupDue, backupToDrive, driveState, hasToken } from '../../data/driveSync';
+import { DriveError, driveApi } from '../../services/drive';
 import { Link, useNavigate } from 'react-router-dom';
 import { getDb } from '../../data/db';
 import { listTargets } from '../../data/repo/lists';
@@ -50,6 +52,17 @@ export function RecordScreen() {
     const on = await toggleCheck(getDb(), c.id, todayStr, todayStr);
     toast(on ? `${c.label} 오늘 체크했어요 ✓` : `${c.label} 오늘 체크를 지웠어요`);
   };
+  const driveDue = useLiveQuery(async () => driveApi().available() && backupDue(await driveState(getDb())), []);
+  const [driveBusy, setDriveBusy] = useState(false);
+  const driveBackup = async () => {
+    setDriveBusy(true);
+    try {
+      await backupToDrive(getDb(), hasToken() ? 'cached' : 'quiet');
+      toast('구글 드라이브에 백업했어요');
+    } catch (e) {
+      if (!(e instanceof DriveError && e.code === 'cancelled')) toast(e instanceof DriveError ? e.message : '백업하지 못했어요');
+    } finally { setDriveBusy(false); }
+  };
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const { onReorder, onAction, sheet } = useListActions('target');
@@ -69,6 +82,13 @@ export function RecordScreen() {
           <span className={s.noticeText}>{bannerText(upcoming[0].diff)}</span>
           <span aria-hidden="true">›</span>
         </Link>
+      )}
+      {driveDue && (
+        <button type="button" className={s.notice} disabled={driveBusy} onClick={() => void driveBackup()}>
+          <span aria-hidden="true">☁️</span>
+          <span className={s.noticeText}>구글 드라이브에 백업할 때예요</span>
+          <span className={s.noticeAction}>{driveBusy ? '백업 중…' : '백업'}</span>
+        </button>
       )}
       <Link to="/stats" className={s.card} style={{ textDecoration: 'none', color: 'inherit' }}>
         <span className={s.cardLabel}>이번 달 지출</span>
