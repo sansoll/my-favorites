@@ -213,7 +213,7 @@ describe('보안 (U7-4)', () => {
     for (const bad of ['javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,<b>', 'file:///etc/passwd', 'vbscript:x', 'youtu.be/abc', '']) expect(safeUrl(bad)).toBeNull();
   });
 
-  it('CSP: 자기 자신·카카오·OpenStreetMap·구글 로그인과 드라이브만 (버그 신고 중계는 보내기에만)', () => {
+  it('CSP: 자기 자신·카카오·OpenStreetMap·구글 로그인과 드라이브만 (의견 보내기 중계는 보내기에만)', () => {
     const c = cspContent();
     expect(c).toContain("default-src 'self'");
     expect(c).toContain("object-src 'none'");

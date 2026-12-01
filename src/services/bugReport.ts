@@ -1,14 +1,20 @@
 /**
- * 버그 신고. 앱 안에서 계정 없이 바로 보냅니다.
+ * 의견 보내기(오류·제안·기타). 앱 안에서 계정 없이 바로 보냅니다.
  * 받는 곳은 구글 Apps Script 중계(웹 앱)로, 받은 신고를 비공개 저장소 sansoll/my-favorites-reports의 GitHub 이슈로 올립니다.
  * 신고에는 사용자가 적은 글과 기기 정보가 들어가므로 공개 저장소로 올리면 안 됩니다(개인정보 처리방침 public/privacy.html).
  * GitHub 토큰은 중계 쪽 스크립트 속성에만 있고 앱에는 중계 주소만 들어갑니다.
  * 코드: 프로젝트 파일 docs/버그신고-중계-코드.gs
  */
-/** 구글 Apps Script 웹 앱 주소(사용자 구글 계정의 「내가 좋아하는 것들 - 버그 신고 중계」). */
+/** 구글 Apps Script 웹 앱 주소(사용자 구글 계정의 「내가 좋아하는 것들 - 버그 신고 중계」, 의견 보내기도 이 중계로 받음). */
 export const RELAY_URL: string = 'https://script.google.com/macros/s/AKfycbzqKYAp5QdFsyVSbL7_plIQtyMaCQ0gUtU5Pw2-sb78xhVF52FsMENBcgLgcsAdT78t/exec';
-/** 이슈 제목 앞에 붙는 말. 매일 확인 작업이 이 말로 신고를 찾습니다. */
-export const TITLE_PREFIX = '[버그 신고]';
+/** 의견 종류. 이슈 제목 앞에 [오류]·[제안]·[기타]로 붙습니다. */
+export const FEEDBACK_KINDS = [
+  { key: 'bug', name: '오류', ask: '어떤 문제가 있었나요?', hint: '무엇을 하다가, 어떻게 됐는지 적어 주세요' },
+  { key: 'idea', name: '제안', ask: '어떤 게 있으면 좋겠어요?', hint: '이런 기능이 있으면 좋겠다, 이건 이렇게 바뀌면 좋겠다 같은 것도 좋아요' },
+  { key: 'etc', name: '기타', ask: '하고 싶은 말', hint: '궁금한 점이나 하고 싶은 말을 적어 주세요' },
+] as const;
+export type FeedbackKind = (typeof FEEDBACK_KINDS)[number]['key'];
+export function kindOf(k: FeedbackKind) { return FEEDBACK_KINDS.find((x) => x.key === k)!; }
 
 const SCREENS: [RegExp, string][] = [
   [/^\/record\/[^/]+\/[^/]+\/[^/]+/, '기록 > 금액 입력'],
@@ -55,20 +61,23 @@ export function deviceInfo(): DeviceInfo {
   };
 }
 
-export interface BugReport { what: string; screen: string; info: DeviceInfo }
+export interface BugReport { kind: FeedbackKind; what: string; screen: string; info: DeviceInfo }
 
 export function reportTitle(r: BugReport): string {
   const first = r.what.trim().split('\n')[0].slice(0, 40);
-  return `${TITLE_PREFIX} ${first || r.screen}`;
+  return `[${kindOf(r.kind).name}] ${first || r.screen}`;
 }
 
 export function reportBody(r: BugReport): string {
   const i = r.info;
   return [
-    '### 무슨 일이 있었나요?',
+    '### 종류',
+    kindOf(r.kind).name,
+    '',
+    `### ${kindOf(r.kind).ask}`,
     r.what.trim() || '(적지 않음)',
     '',
-    '### 어느 화면에서',
+    r.kind === 'bug' ? '### 어느 화면에서' : '### 보내기 전에 보던 화면',
     r.screen,
     '',
     '### 기기 정보 (자동으로 채움)',

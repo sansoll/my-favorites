@@ -153,7 +153,7 @@ describe('설정 화면 (U7-5)', () => {
     expect(screen.getByText('구글 드라이브 자동 백업').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('버그 신고: 직전 화면이 채워지고, 계정 없이 앱에서 바로 보냄 / 실패하면 알림 / 내용 복사', async () => {
+  it('의견 보내기: 직전 화면이 채워지고, 계정 없이 앱에서 바로 보냄 / 실패하면 알림 / 내용 복사 / 제안도 보냄', async () => {
     const sent: { title: string; body: string }[] = [];
     const copied: string[] = [];
     let result: 'sent' | 'failed' = 'failed';
@@ -163,17 +163,16 @@ describe('설정 화면 (U7-5)', () => {
       const router = renderApp('/cheer');
       await screen.findByRole('heading', { name: '응원법' });
       await router.navigate('/settings');
-      await userEvent.click(await screen.findByRole('button', { name: /버그 신고/ }));
-      const dlg = screen.getByRole('dialog', { name: '버그 신고' });
+      await userEvent.click(await screen.findByRole('button', { name: /의견 보내기/ }));
+      const dlg = screen.getByRole('dialog', { name: '의견 보내기' });
+      expect(within(dlg).getByRole('radio', { name: '오류' })).toHaveAttribute('aria-checked', 'true');
       expect(within(dlg).getByRole('textbox', { name: '어느 화면에서' })).toHaveValue('응원법');
-      expect(dlg).toHaveTextContent('개인정보는 적지 마세요');
-      expect(within(dlg).getByRole('link', { name: '개인정보 처리방침' })).toHaveAttribute('href', expect.stringMatching(/privacy\.html$/));
       const send = within(dlg).getByRole('button', { name: '보내기' });
       expect(send).toBeDisabled();
       await userEvent.type(within(dlg).getByRole('textbox', { name: '어떤 문제가 있었나요?' }), '곡이 안 열려요');
       await userEvent.click(within(dlg).getByRole('button', { name: '내용 복사하기' }));
       await waitFor(() => expect(copied).toHaveLength(1));
-      expect(copied[0]).toContain('[버그 신고] 곡이 안 열려요');
+      expect(copied[0]).toContain('[오류] 곡이 안 열려요');
       expect(copied[0]).toContain('### 어느 화면에서\n응원법');
 
       await userEvent.click(send);
@@ -184,14 +183,25 @@ describe('설정 화면 (U7-5)', () => {
       await userEvent.click(within(dlg).getByRole('button', { name: '보내기' }));
       expect(await screen.findByText('보냈어요. 알려 주셔서 고마워요')).toBeInTheDocument();
       expect(sent).toHaveLength(2);
-      expect(sent[1].title).toBe('[버그 신고] 곡이 안 열려요');
+      expect(sent[1].title).toBe('[오류] 곡이 안 열려요');
       expect(sent[1].body).toContain('- 앱 버전:');
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: '버그 신고' })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: '의견 보내기' })).toBeNull());
+
+      // 제안: 화면 칸은 안 보이고, 질문이 바뀜
+      await userEvent.click(screen.getByRole('button', { name: /의견 보내기/ }));
+      const dlg2 = screen.getByRole('dialog', { name: '의견 보내기' });
+      await userEvent.click(within(dlg2).getByRole('radio', { name: '제안' }));
+      expect(within(dlg2).queryByRole('textbox', { name: '어느 화면에서' })).toBeNull();
+      await userEvent.type(within(dlg2).getByRole('textbox', { name: '어떤 게 있으면 좋겠어요?' }), '곡 순서 바꾸기');
+      await userEvent.click(within(dlg2).getByRole('button', { name: '보내기' }));
+      await waitFor(() => expect(sent).toHaveLength(3));
+      expect(sent[2].title).toBe('[제안] 곡 순서 바꾸기');
     } finally {
       setReportSender(null);
       setTextCopier(null);
     }
   });
+
 });
 
 describe('보안: 글은 글자로만 (U7-4)', () => {
