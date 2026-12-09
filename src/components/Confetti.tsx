@@ -48,10 +48,12 @@ export function Confetti({ fire }: { fire: number }) {
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       }
-      if (ps.length) raf = requestAnimationFrame(step); else ctx.clearRect(0, 0, W, H);
+      if (ps.length) raf = requestAnimationFrame(step); else release();
     };
+    // 다 그리면 캔버스 크기를 0으로 돌려 화면 크기만 한 그림 메모리를 바로 풀어 줍니다.
+    const release = () => { c.width = 0; c.height = 0; };
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); release(); };
   }, [fire]);
   return <canvas ref={ref} aria-hidden="true" data-confetti={fire || undefined} style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 60 }} />;
 }
