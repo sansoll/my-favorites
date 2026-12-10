@@ -43,7 +43,7 @@ export interface BackupBlob {
 
 export const LAST_EXPORT_KEY = 'lastExportAt';
 /** 이 폰에만 의미가 있어 백업에 넣지 않고, 불러올 때도 이 폰 값을 지키는 설정 */
-export const LOCAL_KEYS = [LAST_EXPORT_KEY, 'drive'];
+export const LOCAL_KEYS = [LAST_EXPORT_KEY, 'drive', 'androidApp'];
 
 export interface ExportOptions { withFiles?: boolean }
 
@@ -126,7 +126,7 @@ const SHAPES: Record<ExportStore, Shape> = {
   presets: { id: 'str', name: 'str', items: 'arr', order: 'num' },
   songs: { id: 'str', targetId: 'str', title: 'str', lyrics: 'str', layer: 'obj', links: 'arr', createdAt: 'num' },
   songOpens: { id: 'str', songId: 'str', at: 'num' },
-  checkItems: { id: 'str', targetId: 'str', name: 'str', 'color?': 'str', on: 'bool', order: 'num', 'cover?': 'obj', 'notifyApp?': 'str' },
+  checkItems: { id: 'str', targetId: 'str', name: 'str', 'color?': 'str', on: 'bool', order: 'num', 'cover?': 'obj', 'notifyApp?': 'str', 'notifyLabel?': 'str', 'notifyWho?': 'str' },
   checkDays: { id: 'str', itemId: 'str', date: 'str', 'count?': 'int', source: 'str', 'dismissed?': 'bool' },
   themes: { id: 'str', name: 'str', bg: 'str', surface: 'str', accent: 'str', accent2: 'str', text: 'str' },
   categoryColors: { name: 'str', color: 'str' },
