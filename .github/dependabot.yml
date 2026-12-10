@@ -1,0 +1,10 @@
+# 워크플로의 액션은 커밋 SHA로 고정해 두었습니다. 새 버전이 나오면 Dependabot이 한 달에 한 번 PR로 알려 줍니다.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
