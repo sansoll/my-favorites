@@ -64,4 +64,23 @@ public class AutoCheckTest {
         assertEquals(AutoCheck.MAX_SEEN, a.seen.length());
         assertEquals("com.app.a49", a.seen.optJSONObject(0).optString("p"));
     }
+
+    private static final String HOME = "https://sansoll.github.io/my-favorites/";
+
+    @Test
+    public void 소식은_우리_웹앱_주소의_샵_뒤에만() {
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl(HOME, HOME, "{}"));
+        assertEquals(HOME + "#/check?af=%7B%7D", AutoCheck.launchUrl(HOME + "#/check", HOME, "{}"));
+        assertEquals(HOME + "?x=1#/check?y=2&af=%7B%7D", AutoCheck.launchUrl(HOME + "?x=1#/check?y=2", HOME, "{}"));
+        // 다른 앱이 다른 사이트로 열게 시켜도 소식은 우리 주소에만
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("https://evil.example/my-favorites/", HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("https://sansoll.github.io/other/", HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("http://sansoll.github.io/my-favorites/", HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("https://x@sansoll.github.io/my-favorites/", HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("https://sansoll.github.io:8443/my-favorites/", HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl(null, HOME, "{}"));
+        assertEquals(HOME + "#/?af=%7B%7D", AutoCheck.launchUrl("not a url", HOME, "{}"));
+        // 미리 넣어 둔 af보다 뒤에 붙음(웹은 마지막 것을 읽음)
+        assertTrue(AutoCheck.launchUrl(HOME + "#/?af=fake", HOME, "{}").endsWith("af=fake&af=%7B%7D"));
+    }
 }

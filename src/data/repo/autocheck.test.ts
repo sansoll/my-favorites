@@ -4,7 +4,7 @@ import { getAndroidState, markRulesSent, receiveFeed } from '../android';
 import { exportData, LOCAL_KEYS } from '../backup';
 import { addCheckItem, applyAutoCounts, autoRules, checkedDates, dayCounts, setCheckAuto, toggleCheck } from './checks';
 import { addTarget } from './lists';
-import { fromOurApp, parseFeed, ruleKey, sameRules } from '../../services/android';
+import { feedFromLocation, fromOurApp, parseFeed, ruleKey, sameRules, stripFeed } from '../../services/android';
 
 let db: FavoritesDB;
 beforeEach(() => { db = freshDb(); });
@@ -30,6 +30,35 @@ describe('안드로이드 앱이 보내는 소식 읽기', () => {
     expect(fromOurApp('android-app://io.github.sansoll.myfavorites/')).toBe(true);
     expect(fromOurApp('https://evil.example/')).toBe(false);
     expect(fromOurApp('')).toBe(false);
+    expect(fromOurApp('android-app://io.github.sansoll.myfavorites')).toBe(true);
+    // 이름이 비슷한 다른 앱은 안 됨
+    expect(fromOurApp('android-app://io.github.sansoll.myfavorites.evil/')).toBe(false);
+    expect(fromOurApp('android-app://io.github.sansoll.myfavoritesx')).toBe(false);
+  });
+
+  it('소식은 # 뒤를 먼저 읽고, 여러 개면 마지막(앱이 붙인 것)을 씀', () => {
+    const real = encodeURIComponent(JSON.stringify({ access: true }));
+    const fake = encodeURIComponent(JSON.stringify({ access: false }));
+    expect(feedFromLocation({ search: '', hash: `#/?af=${real}` })?.access).toBe(true);
+    expect(feedFromLocation({ search: '', hash: `#/check?x=1&af=${real}` })?.access).toBe(true);
+    // 링크에 미리 넣어 둔 가짜보다 앱이 맨 끝에 붙인 것
+    expect(feedFromLocation({ search: '', hash: `#/?af=${fake}&af=${real}` })?.access).toBe(true);
+    // 예전 앱(# 앞)
+    expect(feedFromLocation({ search: `?af=${fake}&af=${real}`, hash: '#/' })?.access).toBe(true);
+    expect(feedFromLocation({ search: '', hash: '#/check' })).toBeNull();
+    // Java URLEncoder처럼 공백을 +로 보내도 읽음
+    expect(feedFromLocation({ search: '', hash: '#/?af=%7B%22access%22%3A+true%7D' })?.access).toBe(true);
+  });
+
+  it('주소에서 소식을 지움(# 앞뒤 모두)', () => {
+    window.history.replaceState(null, '', '/my-favorites/?af=1&k=2#/check?af=3&y=4');
+    stripFeed();
+    expect(window.location.search).toBe('?k=2');
+    expect(window.location.hash).toBe('#/check?y=4');
+    window.history.replaceState(null, '', '/my-favorites/#/?af=3');
+    stripFeed();
+    expect(window.location.hash).toBe('#/');
+    window.history.replaceState(null, '', '/');
   });
 
   it('규칙 이름과 비교', () => {
