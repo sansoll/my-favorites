@@ -15,21 +15,25 @@ jobs:
   build:
     name: 테스트와 AAB 빌드
     runs-on: ubuntu-latest
+    # 액션은 태그가 아니라 커밋 SHA로 고정합니다: 태그를 누가 바꿔치기해도 서명 키를 다루는 이 작업에 끼어들 수 없게.
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
           gradle-version: '8.13'
       # 업로드 키는 저장소 비밀값에만 둡니다(저장소·기록에는 올리지 않음). 없으면 서명 안 한 AAB를 만듭니다.
+      # PR 빌드에서는 키를 꺼내지 않습니다: 머지 전 코드(build.gradle 등)가 키를 만질 수 없게. 서명은 main과 수동 실행에서만.
       - name: 업로드 키 꺼내기
         env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        if: env.KEYSTORE_BASE64 != ''
+          KEYSTORE_BASE64: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
         run: |
+          [ -n "$KEYSTORE_BASE64" ] || exit 0
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - name: 단위 테스트, 검사, 빌드
@@ -37,15 +41,15 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: 1.0.${{ github.run_number }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: gradle --no-daemon testDebugUnitTest lintRelease assembleDebug bundleRelease
       # 지문(공개해도 되는 값)을 실행 요약에 적어 둡니다. assetlinks.json에 넣을 때 씁니다.
       - name: 업로드 키 지문 적기
         if: env.ANDROID_KEYSTORE_PATH != ''
         env:
-          STOREPASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          STOREPASS: ${{ github.event_name != 'pull_request' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           FP=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -storepass "$STOREPASS" | grep -m1 'SHA256:' | sed 's/.*SHA256: *//')
           {
@@ -59,13 +63,14 @@ jobs:
         run: |
           {
             echo "### ⚠️ 서명하지 않은 AAB"
-            echo "저장소 비밀값 ANDROID_KEYSTORE_BASE64 등이 없어 서명하지 않았습니다. Play에는 올릴 수 없고, app-debug.apk만 폰에 설치해 볼 수 있습니다."
+            echo "PR 빌드는 일부러 서명하지 않습니다(머지 뒤 main 빌드에서 서명)."
+            echo "main 빌드인데 이 글이 보이면: 저장소 비밀값 ANDROID_KEYSTORE_BASE64 등이 없어 서명하지 않았습니다. Play에는 올릴 수 없고, app-debug.apk만 폰에 설치해 볼 수 있습니다."
             echo "android/README.md의 「서명」을 따라 비밀값을 넣은 뒤 이 워크플로를 다시 실행하세요."
           } >> "$GITHUB_STEP_SUMMARY"
       - name: 키 지우기
         if: always()
         run: rm -f "$RUNNER_TEMP/upload.jks"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: my-favorites-android-${{ github.run_number }}
           path: |
