@@ -123,7 +123,12 @@ export interface CheckItem {
   order: number;
   /** 달력 표지: 사진(blobs id). months의 달 설정이 all보다 먼저. bg는 사진 창문 보기 */
   cover?: CheckCover;
+  /** 알림 자동 체크(안드로이드 앱): 알림을 읽을 앱의 패키지 이름 */
   notifyApp?: string;
+  /** 그 앱의 이름(화면에 보여 줄 것) */
+  notifyLabel?: string;
+  /** 알림 제목에 이 글자가 든 것만 셈. 비면 그 앱 알림 전부 */
+  notifyWho?: string;
 }
 
 export interface CheckDay {

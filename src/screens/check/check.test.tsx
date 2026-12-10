@@ -4,7 +4,9 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { routes } from '../../app/App';
 import { ToastProvider } from '../../components/Toast';
 import type { FavoritesDB } from '../../data/db';
-import { addCheckItem, checkedDates, setCover } from '../../data/repo/checks';
+import { addCheckItem, checkedDates, setCheckAuto, setCover } from '../../data/repo/checks';
+import { setSetting } from '../../data/settings';
+import { androidLink } from '../../services/android';
 import { addTarget } from '../../data/repo/lists';
 import { markBasePresetsAsked } from '../../data/repo/presets';
 import { monthOf, parseDateStr, today } from '../../domain/date';
@@ -106,5 +108,56 @@ describe('체크 달력 (U4-3)', () => {
     await userEvent.click(within(sheet).getByRole('switch', { name: '사진 창문으로 보기' }));
     await waitFor(async () => expect((await db.checkItems.get(x.id))!.cover?.bg).toBe(false));
     await setCover(db, x.id, null, 'all', monthOf(today()));
+  });
+});
+
+describe('알림으로 자동 체크 화면 (U4-5)', () => {
+  const BUBBLE = 'com.example.bubble';
+  let opened: string[];
+  beforeEach(() => { opened = []; vi.spyOn(androidLink, 'open').mockImplementation((u) => { opened.push(u); }); });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('웹 앱에서는 안드로이드 앱 안내만', async () => {
+    const a = await addTarget(db, '가수 A');
+    await addCheckItem(db, a.id, '버블');
+    renderApp('/check');
+    expect(await screen.findByText(/Play 스토어에서 받은 안드로이드 앱에서는/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '자동 체크 켜기' })).not.toBeInTheDocument();
+  });
+
+  it('알림 접근이 꺼져 있으면 동의 안내 → 설정 열기, 앱·제목 글자 고르고 저장하면 앱에 규칙을 보냄', async () => {
+    const a = await addTarget(db, '가수 A');
+    const x = await addCheckItem(db, a.id, '버블');
+    await setSetting(db, 'androidApp', { access: false, seen: [{ pkg: BUBBLE, label: '버블' }, { pkg: 'com.example.w', label: '위버스' }], rules: [], at: 1 });
+    renderApp('/check');
+    await userEvent.click(await screen.findByRole('button', { name: '자동 체크 켜기' }));
+    const sheet = await screen.findByRole('dialog', { name: '알림으로 자동 체크' });
+    expect(within(sheet).getByRole('note', { name: '알림 접근 안내' })).toHaveTextContent('알림 내용은 저장하지 않고 폰 밖으로 보내지 않아요');
+    await userEvent.click(within(sheet).getByRole('button', { name: '동의하고 알림 접근 설정 열기' }));
+    expect(opened[0]).toBe('intent://autocheck/access#Intent;scheme=myfavorites;package=io.github.sansoll.myfavorites;end');
+
+    await userEvent.click(within(sheet).getByRole('radio', { name: '버블' }));
+    await userEvent.type(within(sheet).getByRole('textbox', { name: '알림 제목에 든 글자' }), '가수 A');
+    await userEvent.click(within(sheet).getByRole('button', { name: '저장' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('가수 A · 버블 자동 체크를 켰어요');
+    expect(await db.checkItems.get(x.id)).toMatchObject({ notifyApp: BUBBLE, notifyWho: '가수 A' });
+    const url = new URL(opened[1].replace('intent://', 'https://x/').split('#')[0]);
+    expect(JSON.parse(url.searchParams.get('r')!)).toEqual([`${BUBBLE}|가수 A`]);
+    expect(await screen.findByText(/버블 알림 중 제목에 「가수 A」이\(가\) 든 것이 오면 체크해요/)).toBeInTheDocument();
+    expect(screen.queryByText(/아직 앱에 저장되지 않았어요/)).not.toBeInTheDocument();
+  });
+
+  it('백업을 불러와 앱에 규칙이 없으면 다시 저장 안내, 자동으로 센 날은 횟수 표시', async () => {
+    const a = await addTarget(db, '가수 A');
+    const x = await addCheckItem(db, a.id, '버블');
+    await setCheckAuto(db, x.id, { app: BUBBLE, label: '버블', who: '' });
+    await db.checkDays.add({ id: 'd1', itemId: x.id, date: today(), count: 3, source: 'auto' });
+    await setSetting(db, 'androidApp', { access: true, seen: [], rules: [], at: 1 });
+    renderApp('/check');
+    expect(await screen.findByText(/오늘 3번 왔어요/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /오늘 체크함 알림 3번/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '지금 저장' }));
+    expect(opened).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByText(/아직 앱에 저장되지 않았어요/)).not.toBeInTheDocument());
   });
 });

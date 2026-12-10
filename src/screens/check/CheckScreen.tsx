@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent, type 
 import { Link, useSearchParams } from 'react-router-dom';
 import { getDb } from '../../data/db';
 import {
-  addCheckItem, CheckError, checkedDates, listCheckItems, listPhotos, savePhoto, setCheckItemOn, setCover, setCoverWindow, toggleCheck,
+  addCheckItem, CheckError, checkedDates, dayCounts, listCheckItems, listPhotos, savePhoto, setCheckItemOn, setCover, setCoverWindow, toggleCheck,
 } from '../../data/repo/checks';
 import { listTargets } from '../../data/repo/lists';
 import type { CheckItem } from '../../data/types';
@@ -18,6 +18,7 @@ import { resizePhoto } from '../../services/photo';
 import u from '../../components/ui.module.css';
 import r from '../record/Record.module.css';
 import s from './Check.module.css';
+import { AutoCheckBox } from './AutoCheck';
 
 /** 기록 › 체크 달력(STORYBOARD 4-1-1, U4-3·U4-4). */
 export function CheckScreen() {
@@ -31,6 +32,7 @@ export function CheckScreen() {
   const l = useLookups();
   const cur = items?.find((x) => x.id === params.get('item')) ?? items?.[0];
   const dates = useLiveQuery(async () => (cur ? checkedDates(getDb(), cur.id) : new Set<string>()), [cur?.id]);
+  const counted = useLiveQuery(async () => (cur ? dayCounts(getDb(), cur.id) : new Map<string, number>()), [cur?.id]);
   const photo = usePhoto(coverFor(cur?.cover, ym));
 
   if (!items || !l || !dates) return null;
@@ -110,12 +112,9 @@ export function CheckScreen() {
             <button type="button" className={s.navBtn} aria-label="다음 달" disabled={ym >= nowYm} onClick={() => setYm(shiftMonth(ym, 1))}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5l7 7-7 7" /></svg></button>
           </div>
 
-          {cur && <Calendar ym={ym} todayStr={todayStr} dates={dates} color={colorOf(cur)} photo={cur.cover?.bg ? photo : null} onToggle={(d) => void toggle(d)} />}
+          {cur && <Calendar ym={ym} todayStr={todayStr} dates={dates} counts={counted} color={colorOf(cur)} photo={cur.cover?.bg ? photo : null} onToggle={(d) => void toggle(d)} />}
           <p className={u.hint}>날짜를 누르면 온 날로 체크하고, 다시 누르면 지워요. 오늘 이후 날짜는 체크할 수 없어요.</p>
-          <div className={s.info}>
-            <strong>자동으로 체크하기 (안드로이드 앱)</strong>
-            <span>안드로이드 앱에서는 항목마다 고른 앱(예: 버블, 위버스)의 알림을 읽어 자동으로 체크하고, 하루에 몇 번 왔는지도 세요. 알림 접근을 허락했을 때만 작동하고, 메시지 내용은 저장하지 않아요. 지금(웹 앱)은 직접 체크해요.</span>
-          </div>
+          {cur && <AutoCheckBox item={cur} label={labelOf(cur)} todayCount={counted?.get(todayStr) ?? 0} />}
         </>
       )}
 
@@ -131,13 +130,14 @@ interface CalendarProps {
   ym: string;
   todayStr: string;
   dates: Set<string>;
+  counts?: Map<string, number>;
   color: string;
   photo: { url: string; w: number; h: number } | null;
   onToggle: (date: string) => void;
 }
 
 /** 달력. 사진 창문 보기면 흐린 사진 위에 체크한 날 칸만 사진이 선명하게 보입니다. */
-function Calendar({ ym, todayStr, dates, color, photo, onToggle }: CalendarProps) {
+function Calendar({ ym, todayStr, dates, counts, color, photo, onToggle }: CalendarProps) {
   const cells = monthGrid(ym);
   const box = useRef<HTMLDivElement>(null);
   const cellRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -192,7 +192,7 @@ function Calendar({ ym, todayStr, dates, color, photo, onToggle }: CalendarProps
               className={s.cell}
               disabled={future}
               aria-pressed={on}
-              aria-label={`${Number(d.slice(5, 7))}월 ${day}일${isToday ? ' 오늘' : ''}${on ? ' 체크함' : ''}`}
+              aria-label={`${Number(d.slice(5, 7))}월 ${day}일${isToday ? ' 오늘' : ''}${on ? ' 체크함' : ''}${on && counts?.get(d) ? ` 알림 ${counts.get(d)}번` : ''}`}
               onClick={() => onToggle(d)}
             >
               {photo ? (
@@ -205,6 +205,7 @@ function Calendar({ ym, todayStr, dates, color, photo, onToggle }: CalendarProps
                   style={on ? { background: color, color: '#FFF', fontWeight: 700 } : { color: dow === 0 || dow === 6 ? WEEK_COLOR(dow) : undefined, borderColor: isToday ? color : undefined }}
                 >{day}</span>
               )}
+              {on && (counts?.get(d) ?? 0) > 0 && <span className={s.cnt} aria-hidden="true">{counts!.get(d)}</span>}
             </button>
           );
         })}

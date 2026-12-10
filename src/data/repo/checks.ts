@@ -1,3 +1,4 @@
+import { ruleKey, type AutoCount } from '../../services/android';
 import { checkName } from '../../domain/name';
 import { canCheck } from '../../domain/check';
 import { today, type DateStr, type MonthStr } from '../../domain/date';
@@ -112,4 +113,57 @@ export async function savePhoto(db: FavoritesDB, data: Blob, width: number, heig
 
 export async function listPhotos(db: FavoritesDB) {
   return db.blobs.where('kind').equals('photo').toArray();
+}
+
+// ───────────── 알림 자동 체크(안드로이드 앱) ─────────────
+
+export interface AutoSetting { app: string; label: string; who: string }
+
+/** 항목의 자동 체크 설정. null이면 끕니다. */
+export async function setCheckAuto(db: FavoritesDB, id: string, a: AutoSetting | null): Promise<void> {
+  const changes = a
+    ? { notifyApp: a.app, notifyLabel: a.label.trim().slice(0, 100) || a.app, notifyWho: a.who.trim().slice(0, 50) }
+    : { notifyApp: undefined, notifyLabel: undefined, notifyWho: undefined };
+  if (!(await db.checkItems.update(id, changes))) throw new CheckError('notFound');
+}
+
+/** 앱에 보낼 규칙 목록(자동 체크를 켠 항목만, 겹치면 하나로). */
+export async function autoRules(db: FavoritesDB): Promise<string[]> {
+  const items = await db.checkItems.toArray();
+  return [...new Set(items.filter((x) => x.notifyApp).map((x) => ruleKey(x.notifyApp!, x.notifyWho ?? '')))];
+}
+
+/**
+ * 앱이 센 알림 횟수를 달력에 채웁니다. 앱은 지난 며칠 치 합계를 매번 보내므로, 더하지 않고 큰 값으로 맞춥니다.
+ * - 직접 체크한 날: 횟수만 넣음(직접 체크 그대로)
+ * - 사용자가 지운 날(`dismissed`): 다시 채우지 않음
+ * - 오늘 이후 날짜는 버림
+ * 돌려주는 값은 새로 체크된 날 수입니다.
+ */
+export async function applyAutoCounts(db: FavoritesDB, counts: AutoCount[], todayStr: DateStr = today()): Promise<number> {
+  if (counts.length === 0) return 0;
+  return db.transaction('rw', db.checkItems, db.checkDays, async () => {
+    const items = (await db.checkItems.toArray()).filter((x) => x.notifyApp);
+    let added = 0;
+    for (const it of items) {
+      const key = ruleKey(it.notifyApp!, it.notifyWho ?? '');
+      for (const c of counts) {
+        if (c.rule !== key || !canCheck(c.date, todayStr)) continue;
+        const d = await dayRow(db, it.id, c.date);
+        if (!d) {
+          await db.checkDays.add({ id: newId(), itemId: it.id, date: c.date, count: c.n, source: 'auto' });
+          added++;
+        } else if (!d.dismissed && (d.count ?? 0) < c.n) {
+          await db.checkDays.update(d.id, { count: c.n });
+        }
+      }
+    }
+    return added;
+  });
+}
+
+/** 그 항목의 날짜별 알림 횟수(자동 체크로 센 것만). */
+export async function dayCounts(db: FavoritesDB, itemId: string): Promise<Map<DateStr, number>> {
+  const rows = await db.checkDays.where('itemId').equals(itemId).toArray();
+  return new Map(rows.filter((r) => !r.dismissed && r.count).map((r) => [r.date, r.count!]));
 }
