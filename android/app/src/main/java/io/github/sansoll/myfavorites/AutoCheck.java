@@ -133,6 +133,42 @@ final class AutoCheck {
 
     // ───────── 웹 앱에 넘길 소식 ─────────
 
+    /**
+     * 웹 앱을 열 주소. 소식은 `#/?af=…`(주소의 # 뒤)에 붙여 서버로 보내지 않습니다.
+     * 다른 앱이 이 화면을 다른 사이트 주소로 열게 시켜도 소식은 우리 웹 앱 주소(home)에만 붙입니다.
+     * 소식은 맨 끝에 붙고 웹 앱은 마지막 `af`를 읽으므로, 주소에 미리 넣어 둔 가짜 `af`는 쓰이지 않습니다.
+     */
+    static String launchUrl(String launching, String home, String feed) {
+        String u = isOurs(launching, home) ? launching : home;
+        int hash = u.indexOf('#');
+        String head = hash < 0 ? u : u.substring(0, hash);
+        String frag = hash < 0 ? "" : u.substring(hash + 1);
+        if (frag.isEmpty()) frag = "/";
+        String enc;
+        try {
+            enc = java.net.URLEncoder.encode(feed, "UTF-8");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return home;
+        }
+        return head + "#" + frag + (frag.contains("?") ? "&" : "?") + "af=" + enc;
+    }
+
+    /** https이고, 같은 호스트(포트·사용자 정보 없음)이며, 웹 앱 경로 아래인 주소만. */
+    static boolean isOurs(String url, String home) {
+        if (url == null || home == null) return false;
+        try {
+            java.net.URI a = new java.net.URI(url);
+            java.net.URI h = new java.net.URI(home);
+            return "https".equalsIgnoreCase(a.getScheme())
+                && a.getRawUserInfo() == null
+                && a.getPort() == -1
+                && h.getHost() != null && h.getHost().equalsIgnoreCase(a.getHost())
+                && a.getRawPath() != null && a.getRawPath().startsWith(h.getRawPath());
+        } catch (java.net.URISyntaxException e) {
+            return false;
+        }
+    }
+
     /** 웹 앱 주소 뒤 `?af=`에 붙일 JSON. 모양은 웹의 services/android.ts parseFeed와 같아야 합니다. */
     String feed(boolean access) {
         try {

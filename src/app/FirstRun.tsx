@@ -9,7 +9,7 @@ import { createBasePresets, listPresets, markBasePresetsAsked, shouldAskBasePres
 import { newYearRecap, recapYears } from '../domain/recap';
 import { BasePresetDialog } from '../components/BasePresetDialog';
 import { useToast } from '../components/Toast';
-import { fromOurApp, parseFeed, stripFeed } from '../services/android';
+import { feedFromLocation, fromOurApp, stripFeed } from '../services/android';
 import { receiveFeed } from '../data/android';
 import { TUTORIAL_DONE_KEY } from '../screens/tutorial/TutorialScreen';
 
@@ -33,7 +33,7 @@ export function FirstRun({ thisYear = new Date().getFullYear() }: { thisYear?: n
   useEffect(() => {
     let alive = true;
     // 아무나 주소를 만들어 보낼 수 있어서, 우리 안드로이드 앱이 연 경우(referrer)만 받습니다.
-    const feed = fromOurApp(document.referrer) ? parseFeed(window.location.search) : null;
+    const feed = fromOurApp(document.referrer) ? feedFromLocation(window.location) : null;
     if (feed) stripFeed();
     (async () => {
       const db = getDb();

@@ -186,4 +186,16 @@ describe('앱을 열 때 안드로이드 앱 소식 받기 (U4-5)', () => {
     await waitFor(async () => expect((await checkedDates(db, x.id)).has(d)).toBe(true));
     expect(window.location.search).toBe('');
   });
+
+  it('새 앱은 소식을 # 뒤에 붙임: 읽고 지움', async () => {
+    const a = await addTarget(db, '가수 A');
+    const x = await addCheckItem(db, a.id, '버블');
+    await setCheckAuto(db, x.id, { app: BUBBLE, label: '버블', who: '' });
+    const d = today();
+    window.history.replaceState(null, '', `/#/${feed(d)}`);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('android-app://io.github.sansoll.myfavorites');
+    renderApp('/');
+    await waitFor(async () => expect((await checkedDates(db, x.id)).has(d)).toBe(true));
+    expect(window.location.hash).toBe('#/');
+  });
 });

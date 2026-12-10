@@ -2,7 +2,8 @@
  * 안드로이드 앱(TWA)과 주고받기.
  *
  * 안드로이드 앱의 알림 읽기 서비스는 화면(웹)에 직접 글을 넣을 수 없어서
- * - 앱 → 화면: 앱을 열 때 주소 뒤에 `?af=…`(JSON)를 붙여 알려 줍니다.
+ * - 앱 → 화면: 앱을 열 때 주소의 # 뒤에 `#/?af=…`(JSON)를 붙여 알려 줍니다(# 뒤는 서버로 가지 않음).
+ *   예전 앱은 `?af=…`(# 앞)에 붙였으므로 그쪽도 읽습니다.
  *   알림 접근 허락 여부, 알림을 보낸 앱 목록(앱 이름만), 규칙별 날짜별 알림 횟수, 앱이 가진 규칙.
  * - 화면 → 앱: 사용자가 버튼을 눌렀을 때 `intent://` 주소로 앱의 작은 화면을 엽니다.
  *   규칙 저장(어느 앱의, 제목에 어떤 글자가 든 알림을 셀지), 알림 접근 설정 열기.
@@ -35,14 +36,24 @@ export function ruleKey(pkg: string, who = ''): string {
   return `${pkg}|${who.trim()}`;
 }
 
-/** TWA는 referrer를 `android-app://앱아이디`로 줍니다. */
+/** TWA는 referrer를 `android-app://앱아이디`로 줍니다. 앱 아이디가 정확히 같아야 합니다(`…myfavorites.evil` 같은 다른 앱은 안 됨). */
 export function fromOurApp(referrer: string): boolean {
-  return referrer.startsWith(`android-app://${ANDROID_PKG}`);
+  const m = /^android-app:\/\/([^/?#]+)(?:[/?#]|$)/.exec(referrer);
+  return m?.[1] === ANDROID_PKG;
 }
 
-/** 주소의 `af`를 읽습니다. 모양이 틀리면 버립니다(누구나 주소를 만들 수 있어서 하나하나 검사). */
+/** 주소에서 소식을 찾습니다: # 뒤(`#/?af=`) 먼저, 없으면 # 앞(`?af=`, 예전 앱). */
+export function feedFromLocation(loc: { search: string; hash: string }): AndroidFeed | null {
+  const q = loc.hash.indexOf('?');
+  return parseFeed(q >= 0 ? loc.hash.slice(q) : '') ?? parseFeed(loc.search);
+}
+
+/**
+ * `af`를 읽습니다. 모양이 틀리면 버립니다(누구나 주소를 만들 수 있어서 하나하나 검사).
+ * 여러 개면 마지막 것을 씁니다: 앱이 진짜 소식을 맨 끝에 붙이므로, 링크에 미리 넣어 둔 가짜는 무시됩니다.
+ */
 export function parseFeed(search: string): AndroidFeed | null {
-  const raw = new URLSearchParams(search).get(FEED_PARAM);
+  const raw = new URLSearchParams(search).getAll(FEED_PARAM).at(-1);
   if (!raw || raw.length > 60_000) return null;
   let j: unknown;
   try { j = JSON.parse(raw); } catch { return null; }
@@ -64,12 +75,22 @@ export function parseFeed(search: string): AndroidFeed | null {
   return { access: o.access === true, seen, counts, rules };
 }
 
-/** 주소에서 `af`를 지웁니다(새로 고침해도 다시 넣지 않게). */
+/** 주소(# 앞뒤 모두)에서 `af`를 지웁니다(새로 고침·방문 기록에 남지 않게). */
 export function stripFeed(): void {
   const u = new URL(window.location.href);
-  if (!u.searchParams.has(FEED_PARAM)) return;
-  u.searchParams.delete(FEED_PARAM);
-  window.history.replaceState(window.history.state, '', u.toString());
+  let changed = false;
+  if (u.searchParams.has(FEED_PARAM)) { u.searchParams.delete(FEED_PARAM); changed = true; }
+  const q = u.hash.indexOf('?');
+  if (q >= 0) {
+    const hp = new URLSearchParams(u.hash.slice(q + 1));
+    if (hp.has(FEED_PARAM)) {
+      hp.delete(FEED_PARAM);
+      const rest = hp.toString();
+      u.hash = u.hash.slice(1, q) + (rest ? `?${rest}` : '');
+      changed = true;
+    }
+  }
+  if (changed) window.history.replaceState(window.history.state, '', u.toString());
 }
 
 function intentUrl(path: string, query: Record<string, string> = {}): string {

@@ -26,6 +26,8 @@ android {
             launcherName   : '내가 좋아하는 것들',
             assetStatements: "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]",
         ]
+        // 알림 소식을 붙여도 되는 웹 앱 주소(LauncherActivity)
+        resValue 'string', 'homeUrl', "https://${host}${startUrl}"
         resValue 'string', 'assetStatements', "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]"
     }
 
