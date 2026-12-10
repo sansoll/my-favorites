@@ -1,0 +1,70 @@
+plugins {
+    id 'com.android.application'
+}
+
+// 서명: GitHub Actions 비밀값으로 받은 업로드 키(없으면 서명 안 한 AAB와 디버그 APK만 만듦).
+def ks = System.getenv('ANDROID_KEYSTORE_PATH')
+
+android {
+    namespace 'io.github.sansoll.myfavorites'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.github.sansoll.myfavorites'
+        minSdk 24
+        targetSdk 36
+        // GitHub Actions 실행 번호로 올라갑니다(Play는 같은 번호를 다시 받지 않음).
+        versionCode Integer.parseInt(System.getenv('VERSION_CODE') ?: '1')
+        versionName System.getenv('VERSION_NAME') ?: '1.0.0'
+
+        // 웹 앱 주소(TWA)
+        def host = 'sansoll.github.io'
+        def startUrl = '/my-favorites/'
+        manifestPlaceholders = [
+            hostName       : host,
+            defaultUrl     : "https://${host}${startUrl}",
+            launcherName   : '내가 좋아하는 것들',
+            assetStatements: "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]",
+        ]
+        resValue 'string', 'assetStatements', "[{ \\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"https://${host}\\\"}}]"
+    }
+
+    signingConfigs {
+        if (ks) {
+            upload {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (ks) signingConfig signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError true
+        checkReleaseBuilds true
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    // androidx와 browser-helper가 끌어오는 kotlin 표준 라이브러리 버전을 하나로 맞춤(중복 클래스 방지)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

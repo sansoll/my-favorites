@@ -14,7 +14,7 @@
 | 스타일 | CSS 변수 + CSS Modules | 테마 색을 CSS 변수로 바꿔 끼웁니다. 글자 크기는 `rem` 단위라 폰 글자 크기를 따릅니다. |
 | 테스트 | Vitest, Testing Library, Playwright | 단위 / 화면 / 전체 흐름 테스트 (6장) |
 | 배포 | GitHub Actions → GitHub Pages | `main`에 올리면 자동으로 빌드해서 배포합니다. 저장소가 공개라 무료입니다. |
-| 2단계 | Capacitor | 같은 코드를 안드로이드 앱으로 감싸고 위젯·알림·구글 드라이브를 붙입니다. |
+| 안드로이드 앱 | TWA(android-browser-helper) + 자바 | 웹 앱을 그대로 감싸고, 알림 읽기(자동 체크)만 앱 코드로 붙입니다. `android/`를 GitHub Actions가 AAB로 빌드합니다([android/README.md](android/README.md)). |
 
 앱 주소는 `https://sansoll.github.io/my-favorites/`가 됩니다.
 
