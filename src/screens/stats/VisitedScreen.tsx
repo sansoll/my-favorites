@@ -95,7 +95,7 @@ export function VisitedScreen() {
         ))}
       </div>
       {visits.length === 0 ? (
-        <p className={u.hint}>장소를 남긴 기록이 아직 없어요. 금액 화면에서 `장소`를 고르면 여기에 모여요.</p>
+        <p className={u.hint}>장소를 남긴 기록이 아직 없어요. 금액 화면에서 「장소」를 고르면 여기에 모여요.</p>
       ) : (
         <ol className={s.list}>
           {visits.map((v, i) => {

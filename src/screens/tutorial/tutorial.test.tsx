@@ -26,21 +26,21 @@ async function counts() {
 }
 
 describe('튜토리얼 (U10-4)', () => {
-  it('처음 설치하면 튜토리얼 → 13단계(반짝이는 곳을 눌러도 넘어감) → 시작하기 → 기본 프리셋 창, 예시는 저장 안 됨', async () => {
+  it('처음 설치하면 튜토리얼 → 15단계(반짝이는 곳을 눌러도 넘어감) → 시작하기 → 기본 프리셋 창, 예시는 저장 안 됨', async () => {
     const router = renderApp();
     await waitFor(() => expect(router.state.location.pathname).toBe('/tutorial'));
-    expect(STEPS).toHaveLength(13);
-    expect(await screen.findByText('1 / 13')).toBeInTheDocument();
+    expect(STEPS).toHaveLength(15);
+    expect(await screen.findByText('1 / 15')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('navigation', { name: '하단 탭' })).not.toBeInTheDocument());
     const before = await counts();
 
     await userEvent.click(within(screen.getByRole('region', { name: '예시 화면: 대상 추가' })).getByRole('button', { name: '+ 대상 추가' }));
-    expect(screen.getByText('2 / 13')).toBeInTheDocument();
+    expect(screen.getByText('2 / 15')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '이전' }));
-    expect(screen.getByText('1 / 13')).toBeInTheDocument();
+    expect(screen.getByText('1 / 15')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '이전' })).toBeDisabled();
-    for (let k = 1; k < 13; k++) await userEvent.click(screen.getByRole('button', { name: '다음' }));
-    expect(screen.getByText('13 / 13')).toBeInTheDocument();
+    for (let k = 1; k < 15; k++) await userEvent.click(screen.getByRole('button', { name: '다음' }));
+    expect(screen.getByText('15 / 15')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '다음' })).not.toBeInTheDocument();
     expect(document.querySelector('[data-confetti]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '시작하기' }));

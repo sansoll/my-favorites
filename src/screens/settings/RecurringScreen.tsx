@@ -113,7 +113,7 @@ export function RecurringScreen() {
 
       <section className={st.group}>
         <h2 className={st.groupTitle}>결제</h2>
-        {items.length === 0 && <p className={u.hint}>아직 정기 결제가 없어요. 금액 화면에서 `매달 반복`을 켜거나 여기서 추가하세요.</p>}
+        {items.length === 0 && <p className={u.hint}>아직 정기 결제가 없어요. 금액 화면에서 「매달 반복」을 켜거나 여기서 추가하세요.</p>}
         <ul className={s.list} aria-label="정기 결제">
           {items.map((x) => {
             const t = describe(x);

@@ -162,7 +162,7 @@ export function PlaceSheet({ open, value, onClose, onPick, linkMode }: PlaceShee
           {err && osmFallback && tab === 'domestic' && query && (
             <button type="button" className={u.ghost} style={{ alignSelf: 'flex-start' }} onClick={() => void run(query, 'overseas')}>OpenStreetMap으로 찾기</button>
           )}
-          {tab === 'overseas' && !searched && status === 'idle' && query && <p className={u.hint}>입력하고 `검색`을 눌러 주세요.</p>}
+          {tab === 'overseas' && !searched && status === 'idle' && query && <p className={u.hint}>입력하고 「검색」을 눌러 주세요.</p>}
         </div>
 
         {query && !linkMode && (
