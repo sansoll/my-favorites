@@ -32,15 +32,16 @@ export function FirstRun({ thisYear = new Date().getFullYear() }: { thisYear?: n
 
   useEffect(() => {
     let alive = true;
+    // 아무나 주소를 만들어 보낼 수 있어서, 우리 안드로이드 앱이 연 경우(referrer)만 받습니다.
+    const feed = fromOurApp(document.referrer) ? parseFeed(window.location.search) : null;
+    if (feed) stripFeed();
     (async () => {
       const db = getDb();
       await ensureInitialData(db);
       // 밀린 정기 결제 기록을 만들고(U3-1), 알림 날이면 폰 알림을 보냅니다(U3-4).
       await generateRecurring(db);
       // 안드로이드 앱이 알림으로 센 횟수를 체크 달력에 채웁니다.
-      // 아무나 주소를 만들어 보낼 수 있어서, 우리 안드로이드 앱이 연 경우(referrer)만 받습니다.
-      const feed = fromOurApp(document.referrer) ? parseFeed(window.location.search) : null;
-      if (feed) { stripFeed(); await receiveFeed(db, feed).catch(() => 0); }
+      if (feed) await receiveFeed(db, feed).catch(() => 0);
       void notifyDue(db).catch(() => undefined);
       const done = await getSetting(db, TUTORIAL_DONE_KEY, false);
       if (!done) {

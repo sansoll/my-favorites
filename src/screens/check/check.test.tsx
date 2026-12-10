@@ -161,3 +161,29 @@ describe('알림으로 자동 체크 화면 (U4-5)', () => {
     await waitFor(() => expect(screen.queryByText(/아직 앱에 저장되지 않았어요/)).not.toBeInTheDocument());
   });
 });
+
+describe('앱을 열 때 안드로이드 앱 소식 받기 (U4-5)', () => {
+  const BUBBLE = 'com.example.bubble';
+  const feed = (d: string) => `?af=${encodeURIComponent(JSON.stringify({ access: true, seen: [{ p: BUBBLE, l: '버블' }], counts: [{ r: `${BUBBLE}|`, d, n: 2 }], rules: [`${BUBBLE}|`] }))}`;
+  afterEach(() => { window.history.replaceState(null, '', '/'); vi.restoreAllMocks(); });
+
+  it('우리 앱이 열면 달력에 채우고 주소에서 지움, 다른 곳에서 온 주소는 무시', async () => {
+    const a = await addTarget(db, '가수 A');
+    const x = await addCheckItem(db, a.id, '버블');
+    await setCheckAuto(db, x.id, { app: BUBBLE, label: '버블', who: '' });
+    const d = today();
+
+    window.history.replaceState(null, '', `/${feed(d)}`);
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('https://evil.example/');
+    const { unmount } = render(<ToastProvider><RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} /></ToastProvider>);
+    await screen.findByRole('heading', { level: 1, name: '기록' });
+    await new Promise((r) => setTimeout(r, 50));
+    expect((await checkedDates(db, x.id)).size).toBe(0);
+    unmount();
+
+    vi.spyOn(document, 'referrer', 'get').mockReturnValue('android-app://io.github.sansoll.myfavorites/');
+    renderApp('/');
+    await waitFor(async () => expect((await checkedDates(db, x.id)).has(d)).toBe(true));
+    expect(window.location.search).toBe('');
+  });
+});
