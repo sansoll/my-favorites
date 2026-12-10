@@ -12,13 +12,13 @@ function Hl({ children, onNext, className = '', label }: { children: ReactNode; 
   return <button type="button" className={`${s.hl} ${className}`} onClick={onNext} aria-label={label} data-hl="">{children}</button>;
 }
 
-const row = (name: string, amount: string, dot = '#8A8A94') => (
-  <div className={s.row} key={name}><span><span className={s.dot} style={{ background: dot }} />{name}</span><span className={s.sub}>{amount}</span></div>
+const row = (name: string, amount: string, dot: string | null = '#8A8A94') => (
+  <div className={s.row} key={name}><span>{dot && <span className={s.dot} style={{ background: dot }} />}{name}</span><span className={s.sub}>{amount}</span></div>
 );
 
 interface Step { title: string; body: string; screen: (next: () => void) => ReactNode }
 
-/** 13단계(STORYBOARD 3, U10-4). 예시 화면은 그림일 뿐이라 아무것도 저장하지 않습니다. */
+/** 15단계(STORYBOARD 3, U10-4). 예시 화면은 그림일 뿐이라 아무것도 저장하지 않습니다. */
 export const STEPS: Step[] = [
   {
     title: '대상 추가', body: '처음에는 기타만 있어요. + 대상 추가를 눌러 좋아하는 대상을 등록해요. 반짝이는 곳을 눌러도 다음으로 넘어가요.',
@@ -48,8 +48,19 @@ export const STEPS: Step[] = [
     screen: (n) => <><h2 className={s.h}>자세히 고를까요?</h2><Hl onNext={n} className={s.rowHl}><span>콘서트</span><span className={s.sub}>0원</span></Hl>{['팬미팅', '팝업', '기타'].map((x) => row(x, '0원'))}<span className={s.ghost}>건너뛰기</span></>,
   },
   {
-    title: '금액 넣고 저장', body: '금액을 넣고 저장하면 첫 화면으로 돌아가요. 날짜는 바꿀 수 있고, 매달 나가는 돈은 매달 반복을 켜 두면 전날 알려 줘요.',
-    screen: (n) => <><span className={s.sub}>가수 A › 행사 › 콘서트</span><p className={s.amount}>154,000원</p>{row('날짜', '오늘')}{row('매달 반복', '꺼짐')}<Hl onNext={n} className={s.wide}>저장</Hl></>,
+    title: '금액 넣고 저장', body: '금액을 넣고 저장하면 첫 화면으로 돌아가요. 날짜와 장소를 남길 수 있고, 매달 나가는 돈은 매달 반복을 켜 두면 알아서 기록하고 전날 알려 줘요.',
+    screen: (n) => <><span className={s.sub}>가수 A › 행사 › 콘서트</span><p className={s.amount}>154,000원</p>{row('날짜', '오늘')}{row('장소', '고르기')}{row('매달 반복', '꺼짐')}<Hl onNext={n} className={s.wide}>저장</Hl></>,
+  },
+  {
+    title: '오늘 체크', body: '매일 챙기는 일을 체크 항목으로 만들어 기록 탭에서 눌러 체크해요. 달력에서 지난 날도 고쳐요. 안드로이드 앱은 고른 앱의 알림으로 자동 체크해요.',
+    screen: (n) => (
+      <>
+        <h2 className={s.h}>기록</h2>
+        <div className={s.between}><strong>오늘 체크</strong><span className={s.sub}>달력</span></div>
+        <div className={s.chips}><Hl onNext={n}>가수 A · 답장</Hl><span className={s.chip}>배우 B · 방송</span></div>
+        {row('가수 A', '154,000원', '#D9487A')}
+      </>
+    ),
   },
   {
     title: '내역 보기', body: '내역 탭에서 지난 기록을 대상과 기간으로 골라 봐요. 기록을 누르면 내용을 보여 줘요.',
@@ -64,16 +75,20 @@ export const STEPS: Step[] = [
     screen: (n) => <><h2 className={s.h}>기록 수정</h2>{row('결제', '154,000원')}<Hl onNext={n} className={s.rowHl}><span>환불</span><span className={s.sub}>0원</span></Hl><span className={s.ghost}>저장</span></>,
   },
   {
-    title: '통계 보기', body: '통계 탭에서 월과 연을 바꾸고, ‹로 지난 기간도 봐요.',
-    screen: (n) => <><h2 className={s.h}>통계</h2><Hl onNext={n} className={s.seg}><span className={s.segOn}>월</span><span>연</span></Hl><p className={s.amount}>154,000원</p>{row('1위 대상', '가수 A')}</>,
+    title: '통계 보기', body: '통계 탭에서 월과 연을 바꾸고, ‹로 지난 기간도 봐요. 다녀온 곳과 연말 결산도 여기서 열어요.',
+    screen: (n) => <><h2 className={s.h}>통계</h2><Hl onNext={n} className={s.seg}><span className={s.segOn}>월</span><span>연</span></Hl><p className={s.amount}>154,000원</p>{row('1위 대상', '가수 A')}{row('다녀온 곳', '1곳')}</>,
   },
   {
-    title: '응원법 외우기', body: '가사를 붙여넣고 편집에서 떼창을 색칠하거나 응원을 넣어요. 외우기 모드에서는 가려 놓고 연습해요.',
+    title: '응원법 외우기', body: '가사를 붙여넣고 편집에서 떼창을 색칠하거나 응원을 넣어요. 외우기 모드에서는 가려 놓고 연습하고, 공연장 모드는 화면을 켜 둔 채 크게 보여 줘요.',
     screen: (n) => <><h2 className={s.h}>곡 1</h2><Hl onNext={n} className={s.seg}><span className={s.segOn}>응원법</span><span>원본</span><span>외우기</span></Hl><p className={s.lyric}>둘째 줄 <mark style={{ background: '#FFE08A' }}>다 같이 부르는 부분</mark></p><p className={s.lyric}><mark style={{ background: '#FFD3DE' }}>「 하나 둘 셋 」</mark></p></>,
   },
   {
     title: '테마 꾸미기', body: '설정의 테마에서 라이트·다크 모드 중에 고르거나 사진으로 테마를 만들어요. 글자색과 글꼴도 바꾸고, 대상마다 사진을 넣을 수 있어요.',
     screen: (n) => <><h2 className={s.h}>테마와 꾸미기</h2><div className={s.cards}><Hl onNext={n} className={s.card}>라이트 모드</Hl><span className={s.card}>다크 모드</span><span className={s.card}>+ 사진으로</span></div></>,
+  },
+  {
+    title: '백업과 의견', body: '기록은 이 폰에만 저장돼요. 설정에서 구글 드라이브 자동 백업을 켜 두면 폰을 바꿔도 그대로 옮겨져요. 불편한 점은 의견 보내기로 알려 주세요.',
+    screen: (n) => <><h2 className={s.h}>설정</h2><Hl onNext={n} className={s.rowHl}><span>구글 드라이브 자동 백업</span><span className={s.sub}>›</span></Hl>{row('폰 바꿀 때 데이터 옮기기', '›', null)}{row('의견 보내기', '오류 · 제안 ›', null)}</>,
   },
   {
     title: '이제 시작해 볼까요?', body: '준비는 끝났어요! 예시는 모두 지웠어요. 좋아하는 대상을 하나 추가하면서 나만의 기록을 시작해 보세요.',

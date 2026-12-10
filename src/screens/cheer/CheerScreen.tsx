@@ -32,7 +32,7 @@ export function CheerScreen() {
         <input className={s.search} type="search" aria-label="곡 제목 검색" placeholder="곡 제목 검색" value={q} onChange={(e) => setQ(e.target.value)} />
       )}
       {data.songs.length === 0 ? (
-        <p className={u.hint}>아직 곡이 없어요. `+ 곡 추가`로 가사를 붙여넣고 떼창과 구호를 표시해 보세요.</p>
+        <p className={u.hint}>아직 곡이 없어요. 「+ 곡 추가」로 가사를 붙여넣고 떼창과 구호를 표시해 보세요.</p>
       ) : groups.length === 0 ? (
         <p className={u.hint}>찾는 곡이 없어요.</p>
       ) : (

@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
 
-test('첫 실행 → 튜토리얼 13단계 → 시작하기 → 기본 프리셋 창 → 고른 것만 생기고 예시는 안 남음 (S12)', async ({ page }) => {
+test('첫 실행 → 튜토리얼 15단계 → 시작하기 → 기본 프리셋 창 → 고른 것만 생기고 예시는 안 남음 (S12)', async ({ page }) => {
   await page.goto('./');
   await expect(page).toHaveURL(/#\/tutorial$/);
-  await expect(page.getByText('1 / 13')).toBeVisible();
+  await expect(page.getByText('1 / 15')).toBeVisible();
   await page.getByRole('region', { name: /예시 화면/ }).locator('[data-hl]').click();
-  for (let k = 2; k < 13; k++) {
-    await expect(page.getByText(`${k} / 13`)).toBeVisible();
+  for (let k = 2; k < 15; k++) {
+    await expect(page.getByText(`${k} / 15`)).toBeVisible();
     await page.getByRole('button', { name: '다음' }).click();
   }
-  await expect(page.getByText('13 / 13')).toBeVisible();
+  await expect(page.getByText('15 / 15')).toBeVisible();
   await page.getByRole('button', { name: '시작하기' }).click();
 
   const dlg = page.getByRole('dialog', { name: '자주 쓰는 프리셋을 만들어 둘까요?' });
