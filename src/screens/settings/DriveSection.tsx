@@ -76,7 +76,7 @@ export function DriveSection() {
       {!st.connected ? (
         <button type="button" className={s.row} disabled={busy} onClick={() => void connect()}>
           <span>구글 드라이브 자동 백업<span className={s.sub}>연결하면 하루 한 번 드라이브에 백업해요</span></span>
-          <span className={s.meta}>{busy ? '연결 중…' : '연결 ›'}</span>
+          <span className={`${s.meta} ${s.oneLine}`}>{busy ? '연결 중…' : '연결 ›'}</span>
         </button>
       ) : (
         <>

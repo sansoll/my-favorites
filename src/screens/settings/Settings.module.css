@@ -1,3 +1,8 @@
+/* 설정 탭만 연한 강조색 바탕에 묶음마다 카드. 테마 색에서 섞어 만들어 다크 모드·사진 테마에도 맞습니다. */
+.page { min-height: 100%; background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.page .group { padding: 0.75rem 1rem 0.25rem; border-radius: var(--radius-card); background: var(--bg); }
+.page .group > .row:last-child { border-bottom: 0; }
+.page .groupTitle { font-weight: 700; color: var(--accent); }
 .group { display: flex; flex-direction: column; }
 .groupTitle { margin: 0; padding-bottom: 0.25rem; font-size: 0.8125rem; font-weight: 500; color: var(--text-sub); }
 .row {
@@ -5,6 +10,7 @@
   border-bottom: 1px solid var(--line-soft); font-size: 1rem; color: var(--text); text-decoration: none;
 }
 .meta { font-size: 0.875rem; color: var(--text-sub); text-align: right; overflow-wrap: anywhere; }
+.oneLine { flex: none; white-space: nowrap; }
 button.row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--line-soft); padding: 0; font: inherit; text-align: left; cursor: pointer; }
 .danger { color: var(--danger, #D93A3A); }
 .off { opacity: 0.45; cursor: default; }
