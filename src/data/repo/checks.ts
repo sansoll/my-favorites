@@ -35,6 +35,27 @@ export async function setCheckItemOn(db: FavoritesDB, id: string, on: boolean): 
   if (!(await db.checkItems.update(id, { on }))) throw new CheckError('notFound');
 }
 
+/** 이름 바꾸기. 체크한 날은 항목 id로 가리키므로 그대로 남습니다. */
+export async function renameCheckItem(db: FavoritesDB, id: string, rawName: string): Promise<string> {
+  return db.transaction('rw', db.checkItems, async () => {
+    const it = await db.checkItems.get(id);
+    if (!it) throw new CheckError('notFound');
+    const sibs = await db.checkItems.where('targetId').equals(it.targetId).toArray();
+    const c = checkName(rawName, sibs.filter((x) => x.id !== id).map((x) => x.name));
+    if (!c.ok) throw new CheckError(c.reason);
+    await db.checkItems.update(id, { name: c.name });
+    return c.name;
+  });
+}
+
+/** 항목과 그 항목에 체크한 날을 모두 지웁니다. */
+export async function deleteCheckItem(db: FavoritesDB, id: string): Promise<void> {
+  await db.transaction('rw', db.checkItems, db.checkDays, async () => {
+    await db.checkDays.where('itemId').equals(id).delete();
+    await db.checkItems.delete(id);
+  });
+}
+
 async function dayRow(db: FavoritesDB, itemId: string, date: DateStr): Promise<CheckDay | undefined> {
   return db.checkDays.where('[itemId+date]').equals([itemId, date]).first();
 }

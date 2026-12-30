@@ -1,12 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useCallback, useLayoutEffect, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { getAndroidState, markRulesSent } from '../../data/android';
 import { getDb } from '../../data/db';
 import {
-  addCheckItem, CheckError, checkedDates, dayCounts, listCheckItems, listPhotos, savePhoto, setCheckItemOn, setCover, setCoverWindow, toggleCheck,
+  addCheckItem, autoRules, CheckError, checkedDates, dayCounts, deleteCheckItem, listCheckItems, listPhotos, renameCheckItem, savePhoto, setCheckItemOn, setCover, setCoverWindow, toggleCheck,
 } from '../../data/repo/checks';
 import { listTargets } from '../../data/repo/lists';
 import type { CheckItem } from '../../data/types';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { NameSheet } from '../../components/NameSheet';
 import { Sheet } from '../../components/Sheet';
 import { Switch } from '../../components/Switch';
 import { useToast } from '../../components/Toast';
@@ -14,6 +17,7 @@ import { checkCounts, coverFit, coverFor, monthGrid, shiftMonth } from '../../do
 import { monthOf, parseDateStr, today, WEEKDAY_NAMES } from '../../domain/date';
 import { useLookups } from '../../hooks/useLookups';
 import { usePhoto } from '../../hooks/usePhoto';
+import { sendRules } from '../../services/android';
 import { resizePhoto } from '../../services/photo';
 import u from '../../components/ui.module.css';
 import r from '../record/Record.module.css';
@@ -222,6 +226,29 @@ function ManageSheet({ open, onClose, onAdded }: { open: boolean; onClose: () =>
   const [name, setName] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const tid = targetId ?? targets[0]?.id;
+  const toast = useToast();
+  const [menu, setMenu] = useState<CheckItem | null>(null);
+  const [renaming, setRenaming] = useState<CheckItem | null>(null);
+  const [deleting, setDeleting] = useState<{ item: CheckItem; days: number } | null>(null);
+  const labelOf = (x: CheckItem) => `${l?.targets.get(x.targetId)?.name ?? ''} · ${x.name}`;
+
+  const askDelete = async (item: CheckItem) => {
+    setMenu(null);
+    setDeleting({ item, days: (await checkedDates(getDb(), item.id)).size });
+  };
+  const doDelete = async () => {
+    const { item } = deleting!;
+    setDeleting(null);
+    const db = getDb();
+    await deleteCheckItem(db, item.id);
+    // 자동 체크를 쓰던 항목이면 앱에서도 그 알림을 그만 세게 합니다.
+    if (item.notifyApp && (await getAndroidState(db))) {
+      const rules = await autoRules(db);
+      sendRules(rules);
+      await markRulesSent(db, rules);
+    }
+    toast(`${labelOf(item)} 항목을 지웠어요`);
+  };
 
   const add = async () => {
     if (!tid) return;
@@ -237,6 +264,7 @@ function ManageSheet({ open, onClose, onAdded }: { open: boolean; onClose: () =>
   };
 
   return (
+    <>
     <Sheet open={open} onClose={onClose} title="체크 항목">
       <div className={s.sheetBody}>
         <p className={u.hint}>대상마다 챙기고 싶은 걸 이름 붙여 만들어요. 켠 항목만 기록 탭의 &apos;오늘 체크&apos;와 이 달력에 나와요.</p>
@@ -250,6 +278,7 @@ function ManageSheet({ open, onClose, onAdded }: { open: boolean; onClose: () =>
                   <span className={s.dot} style={{ background: x.color ?? t?.color }} aria-hidden="true" />
                   <span className={s.manageName}>{label}</span>
                   <Switch checked={x.on} onChange={(on) => void setCheckItemOn(getDb(), x.id, on)} label={`${label} 체크`} />
+                  <button type="button" className={s.manageMore} aria-label={`${label} 메뉴`} onClick={() => setMenu(x)}>⋮</button>
                 </li>
               );
             })}
@@ -273,6 +302,43 @@ function ManageSheet({ open, onClose, onAdded }: { open: boolean; onClose: () =>
         </div>
       </div>
     </Sheet>
+    <Sheet open={!!menu} onClose={() => setMenu(null)} title={menu ? labelOf(menu) : ''}>
+      {menu && (
+        <div className={s.menuList}>
+          <button type="button" className={s.menuBtn} onClick={() => { setRenaming(menu); setMenu(null); }}>이름 바꾸기</button>
+          <button type="button" className={`${s.menuBtn} ${s.menuDanger}`} onClick={() => void askDelete(menu)}>지우기</button>
+          <p className={u.hint}>잠시 안 보이게만 하려면 지우지 말고 스위치를 꺼 두세요.</p>
+        </div>
+      )}
+    </Sheet>
+    <NameSheet
+      open={!!renaming}
+      title="체크 항목 이름 바꾸기"
+      kicker={renaming ? labelOf(renaming) : undefined}
+      initial={renaming?.name}
+      submitLabel="바꾸기"
+      onClose={() => setRenaming(null)}
+      onSubmit={async (next) => {
+        try {
+          await renameCheckItem(getDb(), renaming!.id, next);
+          setRenaming(null);
+          toast('이름을 바꿨어요');
+          return null;
+        } catch (e) {
+          if (e instanceof CheckError && e.reason !== 'future') return e.reason;
+          throw e;
+        }
+      }}
+    />
+    <ConfirmDialog
+      open={!!deleting}
+      title={deleting ? `${labelOf(deleting.item)} 항목을 지울까요?` : ''}
+      body={deleting?.days ? `체크한 ${deleting.days}일도 함께 지워지고 되돌릴 수 없어요.` : '아직 체크한 날이 없어요.'}
+      confirmLabel="지우기"
+      onConfirm={() => void doDelete()}
+      onCancel={() => setDeleting(null)}
+    />
+    </>
   );
 }
 

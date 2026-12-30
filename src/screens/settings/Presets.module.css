@@ -9,8 +9,8 @@
 .catMeta { font-size: 0.8125rem; color: var(--text-sub); font-weight: 400; }
 .x { flex: none; width: var(--tap); min-height: var(--tap); border: 0; background: none; color: var(--text-muted); font-size: 1.125rem; }
 .dets { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0 0 0.875rem; }
-.det { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.25rem 0 0.75rem; border: 1px solid var(--line); border-radius: 1.125rem; font-size: 0.875rem; }
-.detX { width: 2rem; min-height: 2.25rem; border: 0; background: none; color: var(--text-muted); }
+.det { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.25rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 1.125rem; background: var(--bg); font-size: 0.875rem; }
+.detMore { color: var(--text-muted); font-weight: 700; }
 .addDet { min-height: 2.25rem; padding: 0 0.75rem; border: 1.5px dashed var(--accent); border-radius: 1.125rem; background: var(--bg); color: var(--accent); font-size: 0.875rem; font-weight: 700; }
 .etc { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 0.75rem; border: 1px dashed var(--line); border-radius: 1.125rem; font-size: 0.875rem; color: var(--text-muted); }
 .opt {

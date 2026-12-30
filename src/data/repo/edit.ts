@@ -1,6 +1,6 @@
 import { isValidAmount } from '../../domain/money';
 import { etcNote } from '../../domain/history';
-import { sameName } from '../../domain/name';
+import { cleanName, sameName } from '../../domain/name';
 import type { DateStr } from '../../domain/date';
 import { newId, type FavoritesDB } from '../db';
 import type { Category, Detail, Preset, PresetItem, SpendRecord } from '../types';
@@ -204,10 +204,17 @@ export type PresetChange =
   | { op: 'addCategory'; category: string }
   | { op: 'removeCategory'; category: string }
   | { op: 'addDetail'; category: string; detail: string }
-  | { op: 'removeDetail'; category: string; detail: string };
+  | { op: 'removeDetail'; category: string; detail: string }
+  | { op: 'renameCategory'; category: string; to: string }
+  | { op: 'renameDetail'; category: string; detail: string; to: string };
 
 /** 'only' 프리셋에만 / 'all' 이 프리셋으로 만든 대상 전체 / 대상 id 목록 */
 export type PresetScope = 'only' | 'all' | string[];
+
+/** 빈 이름, `기타`, 자기 말고 같은 이름이 있으면 바꾸지 않습니다. */
+function canRename(names: string[], from: string, to: string): boolean {
+  return !!cleanName(to) && !sameName(to, ETC) && !names.some((n) => !sameName(n, from) && sameName(n, to));
+}
 
 export function applyToItems(items: PresetItem[], ch: PresetChange): PresetItem[] {
   const out = structuredClone(items);
@@ -217,6 +224,8 @@ export function applyToItems(items: PresetItem[], ch: PresetChange): PresetItem[
     case 'removeCategory': return out.filter((x) => !sameName(x.name, ch.category));
     case 'addDetail': { const c = find(ch.category); if (c && !c.details.some((d) => sameName(d, ch.detail)) && !sameName(ch.detail, ETC)) c.details.push(ch.detail.trim()); break; }
     case 'removeDetail': { const c = find(ch.category); if (c) c.details = c.details.filter((d) => !sameName(d, ch.detail)); break; }
+    case 'renameCategory': { const c = find(ch.category); if (c && canRename(out.map((x) => x.name), c.name, ch.to)) c.name = cleanName(ch.to); break; }
+    case 'renameDetail': { const c = find(ch.category); if (c) c.details = c.details.map((d) => (sameName(d, ch.detail) && canRename(c.details, d, ch.to) ? cleanName(ch.to) : d)); break; }
   }
   return out;
 }
@@ -225,16 +234,22 @@ export async function presetUsers(db: FavoritesDB, presetId: string): Promise<{ 
   return (await db.targets.orderBy('order').toArray()).filter((t) => t.presetId === presetId).map((t) => ({ id: t.id, name: t.name }));
 }
 
-/** 프리셋을 고치고, 고른 범위의 대상에도 같게 반영합니다. 추가할 때 같은 이름은 건너뛰고, 뺄 때는 삭제와 같이 기록을 `기타`로 옮깁니다. */
-export async function changePreset(db: FavoritesDB, presetId: string, ch: PresetChange, scope: PresetScope): Promise<void> {
-  await db.transaction('rw', [db.presets, db.targets, db.categories, db.details, db.records, db.recurrings], () => changePresetTx(db, presetId, ch, scope));
+/** 프리셋을 고치고, 고른 범위의 대상에도 같게 반영합니다. 추가할 때 같은 이름은 건너뛰고, 뺄 때는 삭제와 같이 기록을 `기타`로 옮깁니다.
+ * 이름을 바꾸면 기록은 그대로 따라옵니다. 새 이름이 이미 있는 대상은 합치지 않고 그대로 두고, 그 대상 이름을 돌려줍니다. */
+export async function changePreset(db: FavoritesDB, presetId: string, ch: PresetChange, scope: PresetScope): Promise<string[]> {
+  return db.transaction('rw', [db.presets, db.targets, db.categories, db.details, db.records, db.recurrings], () => changePresetTx(db, presetId, ch, scope));
 }
 
-async function changePresetTx(db: FavoritesDB, presetId: string, ch: PresetChange, scope: PresetScope): Promise<void> {
+async function changePresetTx(db: FavoritesDB, presetId: string, ch: PresetChange, scope: PresetScope): Promise<string[]> {
+  const skipped: string[] = [];
   const p = await db.presets.get(presetId);
   if (!p) throw new ListError('notFound');
   await db.presets.put({ ...p, items: applyToItems(p.items, ch) } satisfies Preset);
-  if (scope === 'only') return;
+  if (scope === 'only') return skipped;
+  const rename = async (kind: 'category' | 'detail', tid: string, row: { id: string; name: string }, sibs: { name: string }[], to: string) => {
+    if (canRename(sibs.map((x) => x.name), row.name, to)) await (kind === 'category' ? db.categories : db.details).update(row.id, { name: cleanName(to) });
+    else skipped.push((await db.targets.get(tid))?.name ?? '');
+  };
   const ids = scope === 'all' ? (await presetUsers(db, presetId)).map((x) => x.id) : scope;
   for (const tid of ids) {
     const cats = await db.categories.where('targetId').equals(tid).toArray();
@@ -251,6 +266,8 @@ async function changePresetTx(db: FavoritesDB, presetId: string, ch: PresetChang
       }
     } else if (ch.op === 'removeCategory') {
       if (cat && !cat.isEtc) await deleteCategory(db, cat.id);
+    } else if (ch.op === 'renameCategory') {
+      if (cat && !cat.isEtc) await rename('category', tid, cat, cats, ch.to);
     } else if (cat) {
       const dets = await db.details.where('categoryId').equals(cat.id).toArray();
       const det = dets.find((d) => sameName(d.name, ch.detail));
@@ -262,9 +279,12 @@ async function changePresetTx(db: FavoritesDB, presetId: string, ch: PresetChang
         await db.details.add({ id: newId(), categoryId: cat.id, name: ch.detail.trim(), order: atEnd ? max : max + 1, isEtc: false });
       } else if (ch.op === 'removeDetail' && det && !det.isEtc) {
         await deleteDetail(db, det.id);
+      } else if (ch.op === 'renameDetail' && det && !det.isEtc) {
+        await rename('detail', tid, det, dets, ch.to);
       }
     }
   }
+  return skipped;
 }
 
 export async function addPreset(db: FavoritesDB, rawName: string): Promise<Preset> {

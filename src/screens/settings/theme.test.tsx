@@ -7,7 +7,7 @@ import type { FavoritesDB } from '../../data/db';
 import { addTarget, ensureInitialData, listCategories } from '../../data/repo/lists';
 import { markBasePresetsAsked } from '../../data/repo/presets';
 import { saveRecord } from '../../data/repo/records';
-import { activeFontId, activeTheme, categoryColorMap, listFonts } from '../../data/repo/theme';
+import { savePhotoTheme, activeFontId, activeTheme, categoryColorMap, listFonts } from '../../data/repo/theme';
 import { setPaletteReader } from '../../services/palette';
 import { freshDb } from '../../test/db';
 
@@ -48,6 +48,22 @@ describe('테마 화면 (U9-4)', () => {
     await waitFor(() => expect(cssVar('--accent')).toBe('#9187FF'));
     await router.navigate('/settings');
     await waitFor(() => expect(cssVar('--accent')).toBe('#5B4CDB'));
+  });
+
+  it('사진 테마 이름 바꾸기: 쓰던 테마 그대로, 내장 테마에는 버튼 없음', async () => {
+    const t = await savePhotoTheme(db, { bg: '#FFFFFF', surface: '#F5F5F7', accent: '#8E7BE0', accent2: '#5A3E9E', text: 'auto' });
+    renderApp('/settings/theme');
+    await userEvent.click(await screen.findByRole('button', { name: '테마 이름 바꾸기' }));
+    const dlg = screen.getByRole('dialog', { name: '테마 이름 바꾸기' });
+    const box = within(dlg).getByRole('textbox', { name: '이름' });
+    await userEvent.clear(box);
+    await userEvent.type(box, '다크 모드{enter}');
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('같은 이름이 이미 있어요.');
+    await userEvent.clear(box);
+    await userEvent.type(box, '콘서트 밤{enter}');
+    await waitFor(async () => expect(await activeTheme(db)).toMatchObject({ id: t.id, name: '콘서트 밤' }));
+    await userEvent.click(await screen.findByRole('radio', { name: /라이트 모드/ }));
+    expect(screen.queryByRole('button', { name: '테마 이름 바꾸기' })).not.toBeInTheDocument();
   });
 
   it('글자색: 자동 추천, 대비가 낮으면 알리기만 함', async () => {

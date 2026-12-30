@@ -189,6 +189,33 @@ describe('프리셋 화면 (U2-7)', () => {
     expect(screen.queryByRole('dialog', { name: '어디에 적용할까요?' })).not.toBeInTheDocument();
   });
 
+  it('⋮ 메뉴로 세부 이름 바꾸기 → 대상 전체 → 지난 기록에도 새 이름, 분류 지우기', async () => {
+    const { ev, concert, r1, p } = await seed();
+    renderApp('/settings/presets');
+    await userEvent.click((await screen.findAllByRole('button', { expanded: false })).find((el) => el.textContent?.startsWith('행사'))!);
+    await userEvent.click(screen.getByRole('button', { name: '콘서트 메뉴' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: '콘서트' })).getByRole('button', { name: '이름 바꾸기' }));
+    const sheet = await screen.findByRole('dialog', { name: '세부 이름 바꾸기' });
+    const box = within(sheet).getByRole('textbox', { name: '이름' });
+    expect(box).toHaveValue('콘서트');
+    await userEvent.clear(box);
+    await userEvent.type(box, '팬미팅');
+    await userEvent.click(within(sheet).getByRole('button', { name: '바꾸기' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('같은 이름이 이미 있어요.');
+    await userEvent.clear(box);
+    await userEvent.type(box, '공연');
+    await userEvent.click(within(sheet).getByRole('button', { name: '바꾸기' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '어디에 적용할까요?' })).getByRole('button', { name: /대상 전체/ }));
+    await waitFor(async () => expect((await db.details.get(concert.id))!.name).toBe('공연'));
+    expect(await db.records.get(r1.id)).toEqual(r1);
+
+    await userEvent.click(await screen.findByRole('button', { name: '행사 메뉴' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: '행사' })).getByRole('button', { name: '지우기' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '어디에 적용할까요?' })).getByRole('button', { name: /프리셋에만/ }));
+    await waitFor(async () => expect((await db.presets.get(p.id))!.items.map((i) => i.name)).not.toContain('행사'));
+    expect(await db.categories.get(ev.id)).toBeDefined();
+  });
+
   it('기본 프리셋 추가: 이미 있는 건 건너뜀', async () => {
     await seed();
     renderApp('/settings/presets');

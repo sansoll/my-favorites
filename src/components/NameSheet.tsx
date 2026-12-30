@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { Sheet } from './Sheet';
 import u from './ui.module.css';
 
@@ -29,7 +29,8 @@ export function NameSheet({ open, title, kicker, initial = '', submitLabel, onCl
   const [error, setError] = useState<NameError | null>(null);
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { if (open) { setName(initial); setError(null); } }, [open, initial]);
+  // 화면에 보이기 전에 채웁니다. 늦게 채우면 창이 뜨자마자 친 글자와 기존 이름이 섞입니다.
+  useLayoutEffect(() => { if (open) { setName(initial); setError(null); } }, [open, initial]);
 
   const submit = async () => {
     if (busy) return;
