@@ -23,7 +23,7 @@ import s from './Cheer.module.css';
 
 const MODE_KEY = 'cheerViewMode';
 type Pos = SongExtra['position'];
-const POS_LABEL: Record<Pos, string> = { before: '단어 앞', after: '단어 뒤', below: '줄 아래' };
+const POS_LABEL: Record<Pos, string> = { before: '단어 앞', after: '단어 뒤', above: '줄 위', below: '줄 아래' };
 
 type ExtraTarget =
   | { kind: 'new'; line: number; word: number; text: string; pos: Pos }
@@ -116,7 +116,8 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
     if (!extraT || !draft.trim()) return;
     if (extraT.kind === 'new') {
       await addExtra(getDb(), song.id, { line: extraT.line, word: extraT.word, position: extraT.pos, text: draft, color });
-      toast(extraT.pos === 'below' ? '줄 아래에 추가 응원을 넣었어요' : `${extraT.text} ${extraT.pos === 'before' ? '앞에' : '뒤에'} 추가 응원을 넣었어요`);
+      const where = { before: `${extraT.text} 앞에`, after: `${extraT.text} 뒤에`, above: '줄 위에', below: '줄 아래에' }[extraT.pos];
+      toast(`${where} 추가 응원을 넣었어요`);
     } else {
       await updateExtra(getDb(), song.id, extraT.extra.id, draft);
       toast('추가 응원을 고쳤어요');
@@ -137,7 +138,12 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
 
   const draftShow = draft.trim() || '구호';
   const preview = extraT?.kind === 'new'
-    ? extraT.pos === 'before' ? `「${draftShow}」 ${extraT.text} …` : extraT.pos === 'after' ? `… ${extraT.text} 「${draftShow}」` : `… ${extraT.text} …\n「 ${draftShow} 」`
+    ? {
+      before: `「${draftShow}」 ${extraT.text} …`,
+      after: `… ${extraT.text} 「${draftShow}」`,
+      above: `「 ${draftShow} 」\n… ${extraT.text} …`,
+      below: `… ${extraT.text} …\n「 ${draftShow} 」`,
+    }[extraT.pos]
     : '';
 
   return (
@@ -187,8 +193,13 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
         <div className={s.lyrics} aria-label="가사">
           {lines.map((l) => {
             const at = extrasAt(layer, l.index);
+            const blockLine = (x: SongExtra) => {
+              const node = renderExtra(x, true);
+              return node && <div key={x.id} className={s.extraLine}>{node}</div>;
+            };
             return (
               <div key={l.index}>
+                {at.above.map(blockLine)}
                 <div className={`${s.line} ${changed.has(l.index) ? s.lineChanged : ''}`} data-changed={changed.has(l.index) || undefined}>
                   {l.words.map((w, wi) => [
                     ...at.before(wi).map((x) => renderExtra(x)),
@@ -196,10 +207,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
                     ...at.after(wi).map((x) => renderExtra(x)),
                   ])}
                 </div>
-                {at.below.map((x) => {
-                  const node = renderExtra(x, true);
-                  return node && <div key={x.id} className={s.extraLine}>{node}</div>;
-                })}
+                {at.below.map(blockLine)}
               </div>
             );
           })}
@@ -366,8 +374,10 @@ function Stage({ song, who, onClose }: { song: Song; who: string; onClose: () =>
       <div className={s.stageBody}>
         {lines.map((l) => {
           const at = extrasAt(song.layer, l.index);
+          const blockLine = (x: SongExtra) => <div key={x.id}>{part(x.id, `「 ${x.text} 」`, x.color, true)}</div>;
           return (
             <div key={l.index}>
+              {at.above.map(blockLine)}
               <div>
                 {l.words.map((w, wi) => {
                   const mk = song.layer.marks.find((m) => m.line === l.index && m.word === wi);
@@ -378,7 +388,7 @@ function Stage({ song, who, onClose }: { song: Song; who: string; onClose: () =>
                   ];
                 })}
               </div>
-              {at.below.map((x) => <div key={x.id}>{part(x.id, `「 ${x.text} 」`, x.color, true)}</div>)}
+              {at.below.map(blockLine)}
             </div>
           );
         })}

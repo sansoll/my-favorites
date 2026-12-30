@@ -91,7 +91,7 @@
 | **응원법** | | | |
 | 대상별·곡별 저장, 제목 검색, 붙여넣기 | repo/m8, domain/cheer, cheer | m8 | 완료 |
 | 원본과 응원법 층 따로, 초기화해도 원본 남음 | repo/m8, cheer | m8 | 완료 |
-| 떼창 색칠(기본 4색, 설정에서 색), 추가 응원 앞·뒤·줄 아래 | domain/cheer, repo/m8, cheer | m8 | 완료 |
+| 떼창 색칠(기본 4색, 설정에서 색), 추가 응원 앞·뒤·줄 위·줄 아래 | domain/cheer, repo/m8, cheer | m8 | 완료 |
 | 가사 수정·초기화·곡 삭제는 편집 안 | cheer | m8 | 완료 |
 | 곡마다 링크 여러 개(http·https만) | repo/m8, cheer | – | 완료 |
 | 응원법·원본·외우기 보기 표 | domain/cheer, cheer | m8 S9 | 완료 |
