@@ -222,7 +222,7 @@ describe('보안: 글은 글자로만 (U7-4)', () => {
   });
 });
 
-describe('설정 › 구글 드라이브', () => {
+describe('설정 › 데이터 › 구글 드라이브', () => {
   function fake(file: string | null = null) {
     const s = { file, uploads: 0 };
     const api: DriveApi = {
@@ -244,6 +244,15 @@ describe('설정 › 구글 드라이브', () => {
     expect(await screen.findByText('준비 중')).toBeInTheDocument();
   });
 
+  it('따로 묶지 않고 데이터 묶음 안에 보임', async () => {
+    fake();
+    renderApp('/settings');
+    const group = (await screen.findByRole('heading', { name: '데이터' })).closest('section')!;
+    expect(await within(group).findByRole('button', { name: /구글 드라이브 자동 백업/ })).toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: /백업 내보내기/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '구글 드라이브' })).not.toBeInTheDocument();
+  });
+
   it('연결 → 드라이브가 비어 있으면 바로 백업, 지금 백업·자동 백업 스위치가 보임', async () => {
     await seedOne();
     const s = fake();
@@ -252,7 +261,7 @@ describe('설정 › 구글 드라이브', () => {
     expect(await screen.findByText('연결했어요. 구글 드라이브에 백업했어요')).toBeInTheDocument();
     expect(s.uploads).toBe(1);
     expect(await screen.findByRole('button', { name: /지금 백업.*마지막/ })).toBeInTheDocument();
-    expect(screen.getByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('switch', { name: '구글 드라이브 자동 백업' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('새 폰: 드라이브에 백업이 있으면 불러올지 묻고, 불러오면 데이터가 바뀜', async () => {
@@ -275,7 +284,7 @@ describe('설정 › 구글 드라이브', () => {
     const dlg = await screen.findByRole('alertdialog', { name: '구글 드라이브에 백업이 있어요' });
     await userEvent.click(within(dlg).getByRole('button', { name: '나중에' }));
     // 스위치가 먼저 보이고 저장한 값이 조금 늦게 반영될 수 있어 기다립니다(CI에서 가끔 실패하던 곳).
-    await waitFor(() => expect(screen.getByRole('switch', { name: '자동 백업' })).toHaveAttribute('aria-checked', 'false'));
+    await waitFor(() => expect(screen.getByRole('switch', { name: '구글 드라이브 자동 백업' })).toHaveAttribute('aria-checked', 'false'));
     expect(s.uploads).toBe(0);
   });
 });

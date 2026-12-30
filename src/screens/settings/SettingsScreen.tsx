@@ -166,6 +166,7 @@ export function SettingsScreen() {
         <button type="button" className={s.row} onClick={() => setSheet('move')}>
           <span>폰 바꿀 때 데이터 옮기기</span><span className={s.meta}>방법 보기 ›</span>
         </button>
+        <DriveSection />
         <button type="button" className={s.row} onClick={() => setSheet('export')}>
           <span>백업 내보내기</span><span className={s.meta}>{lastExport ? `마지막 ${formatDateTime(lastExport)}` : '아직 안 함'} ›</span>
         </button>
@@ -178,11 +179,6 @@ export function SettingsScreen() {
         <button type="button" className={`${s.row} ${s.danger}`} onClick={() => setWipe(true)}>
           <span>모든 데이터 지우기</span><span className={s.meta}>›</span>
         </button>
-      </section>
-
-      <section className={s.group}>
-        <h2 className={s.groupTitle}>구글 드라이브</h2>
-        <DriveSection />
       </section>
 
       <section className={s.group}>

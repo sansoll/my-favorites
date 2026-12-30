@@ -17,7 +17,7 @@ export function formatWhen(ms: number): string {
 
 const message = (e: unknown) => (e instanceof DriveError ? e.message : e instanceof Error && e.message ? e.message : '구글 드라이브와 연결하지 못했어요.');
 
-/** 설정 › 구글 드라이브 백업 */
+/** 설정 › 데이터 안의 구글 드라이브 백업 줄들 */
 export function DriveSection() {
   const toast = useToast();
   const st = useLiveQuery(() => driveState(getDb()), []) ?? DRIVE_OFF;
@@ -85,8 +85,8 @@ export function DriveSection() {
             <span className={s.meta}>{busy ? '하는 중…' : st.lastBackupAt ? `마지막 ${formatWhen(st.lastBackupAt)}` : '아직 안 함'} ›</span>
           </button>
           <div className={s.row}>
-            <span>자동 백업<span className={s.sub}>하루 한 번, 앱을 쓰는 동안</span></span>
-            <Switch checked={st.auto} onChange={(on) => void setAutoBackup(getDb(), on)} label="자동 백업" />
+            <span>구글 드라이브 자동 백업<span className={s.sub}>하루 한 번, 앱을 쓰는 동안</span></span>
+            <Switch checked={st.auto} onChange={(on) => void setAutoBackup(getDb(), on)} label="구글 드라이브 자동 백업" />
           </div>
           <button type="button" className={s.row} disabled={busy} onClick={() => void loadFromDrive()}>
             <span>구글 드라이브에서 불러오기</span><span className={s.meta}>›</span>
