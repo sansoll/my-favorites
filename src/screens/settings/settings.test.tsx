@@ -149,7 +149,13 @@ describe('설정 화면 (U7-5)', () => {
     expect(dlg).toHaveTextContent(__APP_VERSION__);
     expect(dlg).toHaveTextContent('검색어');
     expect(dlg).toHaveTextContent('비공개');
-    expect(within(dlg).getByRole('link', { name: /개인정보 처리방침/ })).toHaveAttribute('href', expect.stringMatching(/privacy\.html$/));
+    // 처리방침은 새 창이 아니라 앱 안 창에서 열리고(안드로이드 앱이 꺼지지 않게), 닫으면 앱 정보로 돌아감
+    expect(within(dlg).queryByRole('link', { name: /개인정보 처리방침/ })).toBeNull();
+    await userEvent.click(within(dlg).getByRole('button', { name: /개인정보 처리방침/ }));
+    const policy = screen.getByRole('dialog', { name: '개인정보 처리방침' });
+    expect(within(policy).getByTitle('개인정보 처리방침 내용')).toHaveAttribute('src', expect.stringMatching(/privacy\.html$/));
+    await userEvent.click(within(policy).getByRole('button', { name: '닫기' }));
+    expect(screen.getByRole('dialog', { name: '앱 정보' })).toBeInTheDocument();
     expect(screen.getByText('구글 드라이브 자동 백업').closest('[aria-disabled]')).toHaveAttribute('aria-disabled', 'true');
   });
 

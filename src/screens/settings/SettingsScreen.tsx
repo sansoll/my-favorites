@@ -45,7 +45,9 @@ export function SettingsScreen() {
   const files = useLiveQuery(() => filesSize(getDb()), []);
   const [withFiles, setWithFiles] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [sheet, setSheet] = useState<'export' | 'move' | 'info' | 'bug' | null>(null);
+  const [sheet, setSheet] = useState<'export' | 'move' | 'info' | 'bug' | 'privacy' | null>(null);
+  // 처리방침을 닫으면 돌아갈 창(앱 정보 또는 의견 보내기)
+  const [privacyFrom, setPrivacyFrom] = useState<'info' | 'bug'>('info');
   const [pending, setPending] = useState<BackupFile | null>(null);
   const [importErr, setImportErr] = useState<string | null>(null);
   const [wipe, setWipe] = useState(false);
@@ -233,7 +235,12 @@ export function SettingsScreen() {
         <p className={s.small}>데이터는 이 폰 안에 저장돼요. 구글 드라이브 백업을 연결하면 내 구글 드라이브의 앱 전용 숨김 폴더에도 백업돼요. 개발자 서버는 없어요.</p>
         <p className={s.small}>장소를 찾을 때만 검색어가 카카오(국내)나 OpenStreetMap(해외)으로 보내져요. 의견을 보내면 적은 내용과 기기 정보가 개발자만 볼 수 있는 비공개 저장소로 가요.</p>
         <p className={s.small}>장소 검색: 카카오 / © OpenStreetMap 기여자</p>
-        <a className={s.row} href={PRIVACY_URL} target="_blank" rel="noopener noreferrer"><span>개인정보 처리방침</span><span className={s.meta}>›</span></a>
+        <button type="button" className={s.row} onClick={() => { setPrivacyFrom('info'); setSheet('privacy'); }}><span>개인정보 처리방침</span><span className={s.meta}>›</span></button>
+      </Sheet>
+
+      {/* 새 창으로 열면 안드로이드 앱(TWA)이 처음부터 다시 열려 꺼진 것처럼 보여서, 앱 안에서 보여 줍니다. */}
+      <Sheet open={sheet === 'privacy'} onClose={() => setSheet(privacyFrom)} title="개인정보 처리방침">
+        <iframe className={s.policyFrame} src={PRIVACY_URL} title="개인정보 처리방침 내용" />
       </Sheet>
 
       <Sheet open={sheet === 'bug'} onClose={() => setSheet(null)} title="의견 보내기">
@@ -254,7 +261,7 @@ export function SettingsScreen() {
           </label>
         )}
         <p className={s.small}>앱 버전, 폰·브라우저 종류, 화면 크기가 함께 적혀요. 기록한 내용은 보내지 않아요. 이름·연락처 같은 개인정보는 적지 마세요.</p>
-        <p className={s.small}>보낸 내용은 개발자만 볼 수 있는 곳에 저장돼요. <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">개인정보 처리방침</a></p>
+        <p className={s.small}>보낸 내용은 개발자만 볼 수 있는 곳에 저장돼요. <button type="button" className={s.linkButton} onClick={() => { setPrivacyFrom('bug'); setSheet('privacy'); }}>개인정보 처리방침</button></p>
         {bugState === 'failed' && <p className={u.error} role="alert">보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 계속 안 되면 내용을 복사해 개발자에게 보내 주세요.</p>}
         <div className={s.bugActions}>
           <button type="button" className={u.primary} disabled={!bugWhat.trim() || bugState === 'sending'} onClick={() => void sendBug()}>{bugState === 'sending' ? '보내는 중…' : '보내기'}</button>

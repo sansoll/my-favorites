@@ -31,20 +31,26 @@ test('설정 > 의견 보내기 → 계정 없이 앱에서 바로 보냄(직전
   expect(cspErrors).toEqual([]);
 });
 
-test('개인정보 처리방침: 앱 정보에서 열리고, 서비스 워커가 앱 화면으로 바꾸지 않음', async ({ page, context }) => {
+test('개인정보 처리방침: 앱 정보에서 앱 안 창으로 열리고, 서비스 워커가 앱 화면으로 바꾸지 않음', async ({ page, context }) => {
+  const cspErrors: string[] = [];
+  page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) cspErrors.push(m.text()); });
+  let popups = 0;
+  context.on('page', () => { popups += 1; });
   await page.goto('./');
   await closePresetDialog(page);
   await page.getByRole('link', { name: '설정' }).click();
   await page.getByRole('button', { name: /앱 정보/ }).click();
-  const [policy] = await Promise.all([
-    context.waitForEvent('page'),
-    page.getByRole('dialog', { name: '앱 정보' }).getByRole('link', { name: /개인정보 처리방침/ }).click(),
-  ]);
-  await policy.waitForLoadState();
-  await expect(policy).toHaveURL(/\/my-favorites\/privacy\.html$/);
+  await page.getByRole('dialog', { name: '앱 정보' }).getByRole('button', { name: /개인정보 처리방침/ }).click();
+  const sheet = page.getByRole('dialog', { name: '개인정보 처리방침' });
+  const policy = sheet.frameLocator('iframe[title="개인정보 처리방침 내용"]');
   await expect(policy.getByRole('heading', { name: '개인정보 처리방침', level: 1 })).toBeVisible();
   await expect(policy.locator('body')).toContainText('비공개');
   await expect(policy.locator('body')).toContainText('모든 데이터 지우기');
+  expect(popups).toBe(0);
+  await expect(page).toHaveURL(/#\/settings$/);
+  await sheet.getByRole('button', { name: '닫기' }).click();
+  await expect(page.getByRole('dialog', { name: '앱 정보' })).toBeVisible();
+  expect(cspErrors).toEqual([]);
   // 앱을 한 번 연 뒤(서비스 워커 설치 후) 바로 열어도 처리방침이 나옴
   await page.goto('./privacy.html?from=store');
   await expect(page.getByRole('heading', { name: '개인정보 처리방침', level: 1 })).toBeVisible();
