@@ -8,7 +8,7 @@
 <style>
   :root { color-scheme: light dark; --bg: #fff; --text: #1d1d22; --sub: #5d5d68; --line: #e4e4ea; --accent: #5B4CDB; }
   @media (prefers-color-scheme: dark) { :root { --bg: #14141a; --text: #ececf1; --sub: #a4a4b0; --line: #2c2c36; --accent: #a79dff; } }
-  body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; line-height: 1.7; }
+  body { word-break: keep-all; overflow-wrap: anywhere; margin: 0; background: var(--bg); color: var(--text); font-family: 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif; line-height: 1.7; }
   main { max-width: 42rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
   h1 { font-size: 1.5rem; margin: 0 0 0.25rem; }
   h2 { font-size: 1.125rem; margin: 2rem 0 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
@@ -18,6 +18,16 @@
   th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.375rem; border-bottom: 1px solid var(--line); }
   th { font-weight: 600; }
   a { color: var(--accent); }
+  /* 폰처럼 좁은 화면에서는 표 대신 한 줄씩 카드로 */
+  @media (max-width: 40rem) {
+    table, tbody, tr, td { display: block; width: auto; }
+    thead { display: none; }
+    tr { margin: 0 0 0.75rem; padding: 0.75rem 0.875rem; border: 1px solid var(--line); border-radius: 0.75rem; }
+    td { padding: 0.25rem 0; border: 0; }
+    td::before { content: attr(data-label); display: block; font-size: 0.8125rem; font-weight: 600; color: var(--sub); }
+    td:first-child { font-weight: 600; font-size: 1.0625rem; padding-bottom: 0.5rem; }
+    td:first-child::before { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -35,28 +45,28 @@
     <thead><tr><th>언제</th><th>보내는 정보</th><th>받는 곳</th><th>목적</th></tr></thead>
     <tbody>
       <tr>
-        <td>장소를 검색할 때</td>
-        <td>입력한 검색어</td>
-        <td>국내: 카카오(카카오맵 검색)<br />해외: OpenStreetMap(Nominatim)</td>
-        <td>장소 검색 결과 받기</td>
+        <td data-label="언제">장소를 검색할 때</td>
+        <td data-label="보내는 정보">입력한 검색어</td>
+        <td data-label="받는 곳">국내: 카카오(카카오맵 검색)<br />해외: OpenStreetMap(Nominatim)</td>
+        <td data-label="목적">장소 검색 결과 받기</td>
       </tr>
       <tr>
-        <td>다녀온 곳 지도를 볼 때</td>
-        <td>저장한 장소 번호, 지도 영역</td>
-        <td>카카오, OpenStreetMap</td>
-        <td>지도 위치와 지도 그림 받기</td>
+        <td data-label="언제">다녀온 곳 지도를 볼 때</td>
+        <td data-label="보내는 정보">저장한 장소 번호, 지도 영역</td>
+        <td data-label="받는 곳">카카오, OpenStreetMap</td>
+        <td data-label="목적">지도 위치와 지도 그림 받기</td>
       </tr>
       <tr>
-        <td>구글 드라이브 백업을 연결했을 때 (선택)</td>
-        <td>앱의 모든 기록(지출 기록, 목록, 정기 결제, 체크 달력, 장소, 응원법, 테마와 설정)과 사진·글꼴을 담은 백업 파일 하나</td>
-        <td>사용자 본인의 구글 드라이브 안 앱 전용 숨김 폴더(appDataFolder). 폰에서 구글로 바로 보내며 개발자 서버를 거치지 않습니다.</td>
-        <td>폰을 바꾸거나 잃어버렸을 때 기록 되찾기</td>
+        <td data-label="언제">구글 드라이브 백업을 연결했을 때 (선택)</td>
+        <td data-label="보내는 정보">앱의 모든 기록(지출 기록, 목록, 정기 결제, 체크 달력, 장소, 응원법, 테마와 설정)과 사진·글꼴을 담은 백업 파일 하나</td>
+        <td data-label="받는 곳">사용자 본인의 구글 드라이브 안 앱 전용 숨김 폴더(appDataFolder). 폰에서 구글로 바로 보내며 개발자 서버를 거치지 않습니다.</td>
+        <td data-label="목적">폰을 바꾸거나 잃어버렸을 때 기록 되찾기</td>
       </tr>
       <tr>
-        <td>의견(오류·제안·기타)을 보낼 때 (선택)</td>
-        <td>사용자가 고른 종류와 적은 내용, 화면 이름, 앱 버전, 브라우저·기기 종류(User-Agent), 화면 크기, 홈 화면 앱 여부, 다크 모드 여부</td>
-        <td>Google Apps Script(중계)를 거쳐 개발자의 <strong>비공개</strong> GitHub 저장소</td>
-        <td>오류 확인과 수정, 앱 개선</td>
+        <td data-label="언제">의견(오류·제안·기타)을 보낼 때 (선택)</td>
+        <td data-label="보내는 정보">사용자가 고른 종류와 적은 내용, 화면 이름, 앱 버전, 브라우저·기기 종류(User-Agent), 화면 크기, 홈 화면 앱 여부, 다크 모드 여부</td>
+        <td data-label="받는 곳">Google Apps Script(중계)를 거쳐 개발자의 <strong>비공개</strong> GitHub 저장소</td>
+        <td data-label="목적">오류 확인과 수정, 앱 개선</td>
       </tr>
     </tbody>
   </table>
