@@ -276,3 +276,24 @@ export async function addPreset(db: FavoritesDB, rawName: string): Promise<Prese
   await db.presets.add(p);
   return p;
 }
+
+/** 프리셋 이름 바꾸기. 이 프리셋으로 만든 대상과의 연결은 그대로입니다. */
+export async function renamePreset(db: FavoritesDB, id: string, rawName: string): Promise<string> {
+  return db.transaction('rw', db.presets, async () => {
+    const all = await db.presets.toArray();
+    if (!all.some((p) => p.id === id)) throw new ListError('notFound');
+    const name = rawName.trim().replace(/\s+/g, ' ');
+    if (!name) throw new ListError('empty');
+    if (all.some((p) => p.id !== id && sameName(p.name, name))) throw new ListError('duplicate');
+    await db.presets.update(id, { name });
+    return name;
+  });
+}
+
+/** 프리셋 지우기. 이 프리셋으로 만든 대상과 기록은 그대로 두고 연결만 끊습니다. */
+export async function deletePreset(db: FavoritesDB, id: string): Promise<void> {
+  await db.transaction('rw', [db.presets, db.targets], async () => {
+    await db.targets.filter((t) => t.presetId === id).modify((t) => { delete t.presetId; });
+    await db.presets.delete(id);
+  });
+}
