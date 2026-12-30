@@ -2,10 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getDb } from '../../data/db';
-import { addPreset, changePreset, presetUsers, type PresetChange, type PresetScope } from '../../data/repo/edit';
+import { addPreset, changePreset, deletePreset, presetUsers, renamePreset, type PresetChange, type PresetScope } from '../../data/repo/edit';
 import { ListError } from '../../data/repo/lists';
 import { createBasePresets, listPresets } from '../../data/repo/presets';
 import { BasePresetDialog } from '../../components/BasePresetDialog';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { NameSheet, type NameError } from '../../components/NameSheet';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
@@ -36,6 +37,8 @@ export function PresetsScreen() {
   const [adding, setAdding] = useState<Adding | null>(null);
   const [scope, setScope] = useState<{ ch: PresetChange; picking: boolean; picked: Set<string> } | null>(null);
   const [base, setBase] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   if (!presets) return null;
 
@@ -76,6 +79,26 @@ export function PresetsScreen() {
     return null;
   };
 
+  const submitRename = async (name: string): Promise<NameError | null> => {
+    try {
+      const next = await renamePreset(getDb(), cur!.id, name);
+      setRenaming(false);
+      toast(`${josa(next, '으로/로')} 바꿨어요`);
+      return null;
+    } catch (e) {
+      if (e instanceof ListError) return e.reason;
+      throw e;
+    }
+  };
+  const doDelete = async () => {
+    const { id, name } = cur!;
+    setDeleting(false);
+    await deletePreset(getDb(), id);
+    setCurId(null);
+    setOpen(null);
+    toast(`${name} 프리셋을 지웠어요`);
+  };
+
   return (
     <div className={r.screen}>
       <div className={r.crumbs}>
@@ -91,6 +114,10 @@ export function PresetsScreen() {
       {cur ? (
         <>
           <p className={s.usage}>{users.length ? `이 프리셋으로 만든 대상: ${users.map((x) => x.name).join(', ')}` : '아직 이 프리셋으로 만든 대상이 없어요.'}</p>
+          <div className={s.manage}>
+            <button type="button" className={s.manageBtn} onClick={() => setRenaming(true)}>이름 바꾸기</button>
+            <button type="button" className={`${s.manageBtn} ${s.manageDanger}`} onClick={() => setDeleting(true)}>프리셋 지우기</button>
+          </div>
           <div>
             {cur.items.map((c) => (
               <div key={c.name} className={s.cat}>
@@ -128,6 +155,15 @@ export function PresetsScreen() {
         submitLabel="추가"
         onClose={() => setAdding(null)}
         onSubmit={submitName}
+      />
+      <NameSheet open={renaming} title="프리셋 이름 바꾸기" kicker={cur?.name} initial={cur?.name} submitLabel="바꾸기" onClose={() => setRenaming(false)} onSubmit={submitRename} />
+      <ConfirmDialog
+        open={deleting}
+        title={`${cur?.name} 프리셋을 지울까요?`}
+        body={users.length ? `이 프리셋으로 만든 대상(${users.map((x) => x.name).join(', ')})과 기록은 그대로 남아요.` : '이미 만든 대상과 기록은 그대로 남아요.'}
+        confirmLabel="지우기"
+        onConfirm={() => void doDelete()}
+        onCancel={() => setDeleting(false)}
       />
       <Sheet open={!!scope} onClose={() => setScope(null)} title={scope?.picking ? '적용할 대상' : '어디에 적용할까요?'} kicker={scope ? describe(scope.ch).replace(/었어요$|았어요$/, '') : undefined}>
         {scope && !scope.picking && (

@@ -3,8 +3,8 @@ import { freshDb } from '../../test/db';
 import { newId, type FavoritesDB } from '../db';
 import type { SpendRecord } from '../types';
 import {
-  addPreset, applyToItems, changePreset, clearRecords, deleteCategory, deleteDetail, deleteImpact, deleteRecords, deleteTarget,
-  EditError, mapToTarget, moveRecords, presetUsers, restoreRecords, updateRecord,
+  addPreset, applyToItems, changePreset, clearRecords, deleteCategory, deleteDetail, deleteImpact, deletePreset, deleteRecords, deleteTarget,
+  EditError, mapToTarget, moveRecords, presetUsers, renamePreset, restoreRecords, updateRecord,
 } from './edit';
 import { addCategory, addDetail, addTarget, listCategories, listDetails, ListError } from './lists';
 import { createBasePresets, listPresets } from './presets';
@@ -204,6 +204,30 @@ describe('프리셋 관리와 적용 범위 (U2-6)', () => {
     await createBasePresets(db, ['가수용']);
     await expect(addPreset(db, '가수 용')).rejects.toEqual(new ListError('duplicate'));
     expect((await addPreset(db, ' 게임용 ')).name).toBe('게임용');
+  });
+
+  it('프리셋 이름 바꾸기: 대상 연결은 그대로, 빈 이름·중복 거부, 띄어쓰기만 고치기는 됨', async () => {
+    const a = await singer('가수 A');
+    await createBasePresets(db, ['배우용']);
+    const p = (await listPresets(db))[0];
+    await expect(renamePreset(db, p.id, '배우 용')).rejects.toEqual(new ListError('duplicate'));
+    await expect(renamePreset(db, p.id, '  ')).rejects.toEqual(new ListError('empty'));
+    expect(await renamePreset(db, p.id, '가수 용')).toBe('가수 용');
+    expect(await renamePreset(db, p.id, ' 아이돌용 ')).toBe('아이돌용');
+    expect((await presetUsers(db, p.id)).map((x) => x.id)).toEqual([a.t.id]);
+  });
+
+  it('프리셋 지우기: 대상·분류·기록은 남고 연결만 끊김, 다른 프리셋은 그대로', async () => {
+    const a = await singer('가수 A');
+    await createBasePresets(db, ['배우용']);
+    const r = await saveRecord(db, { targetId: a.t.id, categoryId: a.event.id, detailId: a.concert.id, paid: 1 });
+    const cats = await listCategories(db, a.t.id);
+    await deletePreset(db, (await listPresets(db))[0].id);
+    expect((await listPresets(db)).map((x) => x.name)).toEqual(['배우용']);
+    expect(await db.targets.get(a.t.id)).toMatchObject({ name: '가수 A' });
+    expect((await db.targets.get(a.t.id))!.presetId).toBeUndefined();
+    expect(await listCategories(db, a.t.id)).toEqual(cats);
+    expect(await db.records.get(r.id)).toEqual(r);
   });
 });
 
