@@ -9,3 +9,5 @@
 }
 .active { color: var(--accent); font-weight: 700; }
 .tab svg { width: 1.375rem; height: 1.375rem; }
+/* 설정 버튼에만 연보라 바탕. 테마의 강조색을 섞어 다크 모드·사진 테마에도 맞습니다. */
+.tinted { min-height: 3.375rem; margin: 0.3125rem 0.25rem; border-radius: var(--radius-card); background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }

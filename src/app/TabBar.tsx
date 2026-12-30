@@ -22,7 +22,7 @@ export function TabBar() {
       {TABS.map((t) => {
         const active = t.to === '/' ? inRecord : t.to === '/history' ? pathname.startsWith('/history') || pathname.startsWith('/records') : pathname.startsWith(t.to);
         return (
-          <Link key={t.to} to={t.to} className={`${s.tab} ${active ? s.active : ''}`} aria-current={active ? 'page' : undefined}>
+          <Link key={t.to} to={t.to} className={`${s.tab} ${t.to === '/settings' ? s.tinted : ''} ${active ? s.active : ''}`} aria-current={active ? 'page' : undefined}>
             {t.icon}
             {t.label}
           </Link>

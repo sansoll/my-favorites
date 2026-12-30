@@ -139,7 +139,6 @@ export function SettingsScreen() {
   };
 
   return (
-    <div className={s.page}>
     <Screen title="설정">
       <section className={s.group}>
         <h2 className={s.groupTitle}>목록과 꾸미기</h2>
@@ -283,6 +282,5 @@ export function SettingsScreen() {
         onCancel={() => setWipe(false)}
       />
     </Screen>
-    </div>
   );
 }
