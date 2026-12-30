@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { getDb } from '../../data/db';
 import { listTargets, listCategories } from '../../data/repo/lists';
 import {
-  activeFontId, activeTheme, activeThemeId, addFont, applyThemeById, categoryColorMap, deleteFont, deleteTheme, FontError, listFonts, listThemes,
+  activeFontId, activeTheme, activeThemeId, addFont, applyThemeById, categoryColorMap, deleteFont, deleteTheme, FontError, listFonts, listThemes, renameTheme,
   setCategoryColor, setFont, setTargetColor, setTargetPhoto, setThemeText, type ThemeEntry,
 } from '../../data/repo/theme';
 import { savePhoto } from '../../data/repo/checks';
@@ -15,6 +15,7 @@ import { applyTheme } from '../../theme/themes';
 import { loadFont } from '../../app/ThemeApplier';
 import { resizePhoto } from '../../services/photo';
 import { usePhoto } from '../../hooks/usePhoto';
+import { NameSheet } from '../../components/NameSheet';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import type { Target } from '../../data/types';
@@ -50,6 +51,7 @@ export function ThemeScreen() {
   const [selId, setSelId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'text' | 'font' | { target: Target } | { cat: [string, string] } | null>(null);
   const [editor, setEditor] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [fontErr, setFontErr] = useState<string | null>(null);
 
   const sel = data ? (data.themes.find((t) => t.id === (selId ?? data.activeId)) ?? data.themes[0]) : null;
@@ -128,9 +130,26 @@ export function ThemeScreen() {
           <span className={s.meta} style={data.fontId && fontFamilies[data.fontId] ? { fontFamily: `'${fontFamilies[data.fontId]}'` } : undefined}>{fontName} ›</span>
         </button>
         {!sel.builtin && (
-          <button type="button" className={s.textBtn} onClick={() => { void deleteTheme(getDb(), sel.id); setSelId(null); toast(`${withEulReul(sel.name)} 지웠어요`); }}>이 테마 지우기</button>
+          <div className={s.themeBtns}>
+            <button type="button" className={`${s.textBtn} ${s.plainBtn}`} onClick={() => setRenaming(true)}>테마 이름 바꾸기</button>
+            <button type="button" className={s.textBtn} onClick={() => { void deleteTheme(getDb(), sel.id); setSelId(null); toast(`${withEulReul(sel.name)} 지웠어요`); }}>이 테마 지우기</button>
+          </div>
         )}
       </section>
+
+      <NameSheet
+        open={renaming}
+        title="테마 이름 바꾸기"
+        kicker={sel.name}
+        initial={sel.name}
+        submitLabel="바꾸기"
+        onClose={() => setRenaming(false)}
+        onSubmit={async (name) => {
+          const e = await renameTheme(getDb(), sel.id, name);
+          if (!e) { setRenaming(false); toast('테마 이름을 바꿨어요'); }
+          return e;
+        }}
+      />
 
       <section className={s.group} aria-label="대상별 꾸미기">
         <h2 className={s.h2}>대상별 꾸미기</h2>

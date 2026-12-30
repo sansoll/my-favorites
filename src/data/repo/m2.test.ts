@@ -200,6 +200,40 @@ describe('프리셋 관리와 적용 범위 (U2-6)', () => {
     expect(applyToItems(items, { op: 'removeCategory', category: '행 사' })).toEqual([]);
   });
 
+  it('분류·세부 이름 바꾸기: 대상 전체면 지난 기록도 새 이름, 기록·금액은 그대로', async () => {
+    const a = await singer('가수 A');
+    const p = (await listPresets(db))[0];
+    const r = await saveRecord(db, { targetId: a.t.id, categoryId: a.event.id, detailId: a.concert.id, paid: 5000 });
+    expect(await changePreset(db, p.id, { op: 'renameCategory', category: '행사', to: ' 이벤트 ' }, 'all')).toEqual([]);
+    expect(await changePreset(db, p.id, { op: 'renameDetail', category: '이벤트', detail: '콘서트', to: '공연' }, 'all')).toEqual([]);
+    const items = (await db.presets.get(p.id))!.items;
+    expect(items[0].name).toBe('이벤트');
+    expect(items[0].details[0]).toBe('공연');
+    expect((await db.categories.get(a.event.id))!.name).toBe('이벤트');
+    expect((await db.details.get(a.concert.id))!.name).toBe('공연');
+    expect(await db.records.get(r.id)).toEqual(r);
+  });
+
+  it('이름 바꾸기 범위: 프리셋에만이면 대상은 그대로, 새 이름이 이미 있는 대상은 합치지 않고 건너뜀', async () => {
+    const a = await singer('가수 A');
+    const b = await singer('가수 B');
+    const p = (await listPresets(db))[0];
+    await changePreset(db, p.id, { op: 'renameDetail', category: '행사', detail: '콘서트', to: '공연' }, 'only');
+    expect((await db.details.get(a.concert.id))!.name).toBe('콘서트');
+    const mine = await addCategory(db, b.t.id, '이벤트');
+    expect(await changePreset(db, p.id, { op: 'renameCategory', category: '행사', to: '이벤트' }, 'all')).toEqual(['가수 B']);
+    expect((await db.categories.get(a.event.id))!.name).toBe('이벤트');
+    expect((await db.categories.get(b.event.id))!.name).toBe('행사');
+    expect((await db.categories.get(mine.id))!.name).toBe('이벤트');
+  });
+
+  it('이름 바꾸기 규칙: 기타·중복·빈 이름은 그대로, 띄어쓰기만 고치기는 됨', () => {
+    const items = [{ name: '팬미팅', details: ['교통', '숙박'] }, { name: '경비', details: [] }];
+    for (const to of ['기타', '경 비', ' ']) expect(applyToItems(items, { op: 'renameCategory', category: '팬미팅', to })).toEqual(items);
+    expect(applyToItems(items, { op: 'renameDetail', category: '팬미팅', detail: '교통', to: '숙박' })).toEqual(items);
+    expect(applyToItems(items, { op: 'renameCategory', category: '팬미팅', to: '팬 미팅' })[0].name).toBe('팬 미팅');
+  });
+
   it('새 프리셋 이름 검사', async () => {
     await createBasePresets(db, ['가수용']);
     await expect(addPreset(db, '가수 용')).rejects.toEqual(new ListError('duplicate'));

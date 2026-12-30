@@ -5,7 +5,7 @@ import { getDb } from '../../data/db';
 import { getSetting, setSetting } from '../../data/settings';
 import type { Song, SongExtra } from '../../data/types';
 import {
-  addExtra, addLink, deleteSong, paintWord, recordOpen, removeExtra, removeLink, resetLayer, SongError, updateExtra, updateLyrics,
+  addExtra, addLink, deleteSong, paintWord, recordOpen, removeExtra, removeLink, renameSong, resetLayer, SongError, updateExtra, updateLyrics,
 } from '../../data/repo/songs';
 import {
   allCoverKeys, CHEER_COLOR_KEY, DEFAULT_CHEER_COLOR, extraKey, extrasAt, extraShow, markKey, markShow, splitLyrics, stageColor, VIEW_LABELS, type ViewMode,
@@ -15,6 +15,7 @@ import { safeUrl } from '../../domain/url';
 import { keepScreenOn } from '../../services/wakeLock';
 import { TargetBanner } from '../../components/TargetPhoto';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { NameSheet } from '../../components/NameSheet';
 import { Sheet } from '../../components/Sheet';
 import { useToast } from '../../components/Toast';
 import u from '../../components/ui.module.css';
@@ -51,6 +52,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
   const [draft, setDraft] = useState('');
   const [lyricOpen, setLyricOpen] = useState(false);
   const [lyricDraft, setLyricDraft] = useState('');
+  const [renaming, setRenaming] = useState(false);
   const [confirm, setConfirm] = useState<'reset' | 'delete' | null>(null);
   const [stage, setStage] = useState(false);
   const [changed, setChanged] = useState<Set<number>>(new Set());
@@ -217,6 +219,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
           </>
         ) : (
           <div className={s.editBar}>
+            <button type="button" className={s.barBtn} onClick={() => setRenaming(true)}>제목 바꾸기</button>
             <button type="button" className={s.barBtn} onClick={() => { setLyricDraft(song.lyrics); setLyricOpen(true); }}>가사 수정</button>
             <button type="button" className={`${s.barBtn} ${s.barDanger}`} onClick={() => setConfirm('reset')}>초기화</button>
             <button type="button" className={`${s.barBtn} ${s.barSolid}`} onClick={() => setConfirm('delete')}>곡 삭제</button>
@@ -248,6 +251,22 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
           )}
         </div>
       </Sheet>
+
+      <NameSheet
+        open={renaming}
+        title="제목 바꾸기"
+        kicker={who}
+        initial={song.title}
+        submitLabel="바꾸기"
+        onClose={() => setRenaming(false)}
+        onSubmit={async (title) => {
+          if (!title.trim()) return 'empty';
+          await renameSong(getDb(), song.id, title);
+          setRenaming(false);
+          toast('제목을 바꿨어요');
+          return null;
+        }}
+      />
 
       <Sheet open={lyricOpen} onClose={() => setLyricOpen(false)} title="가사 수정" kicker={song.title}>
         <div className={s.form}>

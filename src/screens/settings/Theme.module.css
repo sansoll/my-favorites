@@ -46,3 +46,5 @@
 .mockTag { padding: 0.125rem 0.5rem; border-radius: 0.625rem; font-size: 0.8125rem; font-weight: 700; }
 .roleName { display: block; font-weight: 700; }
 .where { display: block; font-size: 0.75rem; color: var(--text-sub); }
+.themeBtns { display: flex; gap: 1.5rem; }
+.plainBtn { color: var(--text); }

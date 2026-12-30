@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { routes } from '../../app/App';
 import { ToastProvider } from '../../components/Toast';
 import type { FavoritesDB } from '../../data/db';
-import { addCheckItem, checkedDates, setCheckAuto, setCover } from '../../data/repo/checks';
+import { addCheckItem, checkedDates, setCheckAuto, setCover, toggleCheck } from '../../data/repo/checks';
 import { setSetting } from '../../data/settings';
 import { androidLink } from '../../services/android';
 import { addTarget } from '../../data/repo/lists';
@@ -91,6 +91,37 @@ describe('체크 달력 (U4-3)', () => {
     await userEvent.click(within(sheet).getByRole('button', { name: '닫기' }));
     await waitFor(() => expect(screen.queryByRole('tab', { name: /가수 A · 버블/ })).toBeNull());
     expect(screen.getByRole('tab', { name: /그룹 C · 연재/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('항목 관리: 이름을 바꿔도 체크한 날은 그대로, 지우면 확인 뒤 그 항목만 지움', async () => {
+    const a = await addTarget(db, '가수 A');
+    const x = await addCheckItem(db, a.id, '버블');
+    const y = await addCheckItem(db, a.id, '라이브');
+    await toggleCheck(db, x.id, today());
+    await toggleCheck(db, y.id, today());
+    renderApp('/check');
+    await userEvent.click(await screen.findByRole('button', { name: '항목 관리' }));
+    await userEvent.click(await screen.findByRole('button', { name: '가수 A · 버블 메뉴' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: '가수 A · 버블' })).getByRole('button', { name: '이름 바꾸기' }));
+    const sheet = await screen.findByRole('dialog', { name: '체크 항목 이름 바꾸기' });
+    const box = within(sheet).getByRole('textbox', { name: '이름' });
+    await userEvent.clear(box);
+    await userEvent.type(box, '라이브');
+    await userEvent.click(within(sheet).getByRole('button', { name: '바꾸기' }));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent('같은 이름이 이미 있어요.');
+    await userEvent.clear(box);
+    await userEvent.type(box, '위버스');
+    await userEvent.click(within(sheet).getByRole('button', { name: '바꾸기' }));
+    await waitFor(async () => expect((await db.checkItems.get(x.id))!.name).toBe('위버스'));
+    expect((await checkedDates(db, x.id)).size).toBe(1);
+
+    await userEvent.click(await screen.findByRole('button', { name: '가수 A · 위버스 메뉴' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: '가수 A · 위버스' })).getByRole('button', { name: '지우기' }));
+    const ask = await screen.findByRole('alertdialog', { name: '가수 A · 위버스 항목을 지울까요?' });
+    expect(ask).toHaveTextContent('체크한 1일도 함께 지워지고');
+    await userEvent.click(within(ask).getByRole('button', { name: '지우기' }));
+    await waitFor(async () => expect((await db.checkItems.toArray()).map((i) => i.name)).toEqual(['라이브']));
+    expect((await db.checkDays.toArray()).map((d) => d.itemId)).toEqual([y.id]);
   });
 
   it('표지: 없으면 넣기 버튼, 고르면 적용 범위대로 저장하고 창문 보기 켜고 끄기', async () => {

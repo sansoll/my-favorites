@@ -3,7 +3,7 @@ import { getSetting, setSetting } from '../settings';
 import type { Blob_, Theme } from '../types';
 import { BUILTIN_THEMES, LEGACY_THEME_IDS } from '../../theme/themes';
 import { isHex } from '../../theme/color';
-import { nameKey } from '../../domain/name';
+import { checkName, nameKey } from '../../domain/name';
 
 /** 테마·글꼴·꾸미기 저장(U9-4~6). 라이트·다크 모드는 코드에 내장하고, 사진 테마만 `themes`에 저장합니다. */
 
@@ -74,6 +74,16 @@ export async function setThemeText(db: FavoritesDB, id: string, text: string): P
   } else {
     await db.themes.update(id, { text });
   }
+}
+
+/** 사진 테마 이름 바꾸기. 내장 테마는 바꾸지 않습니다. 실패하면 이유를 돌려줍니다. */
+export async function renameTheme(db: FavoritesDB, id: string, rawName: string): Promise<'empty' | 'duplicate' | 'notFound' | null> {
+  const names = await listThemes(db);
+  if (!names.some((t) => t.id === id && !t.builtin)) return 'notFound';
+  const c = checkName(rawName, names.filter((t) => t.id !== id).map((t) => t.name));
+  if (!c.ok) return c.reason;
+  await db.themes.update(id, { name: c.name });
+  return null;
 }
 
 export async function deleteTheme(db: FavoritesDB, id: string): Promise<void> {

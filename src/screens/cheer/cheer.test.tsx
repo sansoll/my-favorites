@@ -126,6 +126,18 @@ describe('응원법 편집 (U8-4)', () => {
     await waitFor(async () => expect((await db.songs.get(s.id))?.layer.extras).toEqual([]));
   });
 
+  it('제목 바꾸기: 가사와 응원법은 그대로', async () => {
+    const s = await seedSong();
+    const before = (await db.songs.get(s.id))!;
+    renderApp(`/cheer/${s.id}?edit=1`);
+    await userEvent.click(await screen.findByRole('button', { name: '제목 바꾸기' }));
+    const box = within(screen.getByRole('dialog', { name: '제목 바꾸기' })).getByRole('textbox', { name: '이름' });
+    expect(box).toHaveValue('곡 1');
+    await userEvent.clear(box);
+    await userEvent.type(box, '새 제목{enter}');
+    await waitFor(async () => expect(await db.songs.get(s.id)).toEqual({ ...before, title: '새 제목' }));
+  });
+
   it('가사 수정: 안 바뀐 줄 응원법 유지, 바뀐 줄 표시와 알림 / 초기화 / 곡 삭제', async () => {
     const s = await seedSong();
     const router = renderApp(`/cheer/${s.id}?edit=1`);
