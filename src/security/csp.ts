@@ -10,7 +10,8 @@ export const CSP_DIRECTIVES: Record<string, string[]> = {
   'script-src': ["'self'", 'https://*.kakao.com', 'https://*.daumcdn.net', 'https://*.kakaocdn.net', 'https://accounts.google.com'],
   // 의견 보내기: 구글 Apps Script 중계(script.google.com → script.googleusercontent.com으로 넘겨줌)
   'connect-src': ["'self'", 'https://*.kakao.com', 'https://nominatim.openstreetmap.org', 'https://script.google.com', 'https://script.googleusercontent.com', 'https://www.googleapis.com', 'https://accounts.google.com'],
-  'frame-src': ['https://accounts.google.com'],
+  // 개인정보 처리방침(privacy.html)을 앱 안 창에서 보여 줌
+  'frame-src': ["'self'", 'https://accounts.google.com'],
   // 지도 타일: OpenStreetMap(다녀온 곳 지도)
   'img-src': ["'self'", 'blob:', 'data:', 'https://*.daumcdn.net', 'https://tile.openstreetmap.org'],
   'style-src': ["'self'", "'unsafe-inline'", 'https://accounts.google.com'],
