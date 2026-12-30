@@ -25,15 +25,22 @@ test('곡 추가 → 떼창 색칠·추가 응원 → 응원법·원본·외우�
   await ex.getByRole('radio', { name: '줄 아래' }).click();
   await ex.getByRole('textbox', { name: '구호' }).fill('하나 둘 셋');
   await ex.getByRole('button', { name: '넣기' }).click();
+  await lyrics.getByRole('button', { name: '마지막', exact: true }).click();
+  await ex.getByRole('radio', { name: '줄 위' }).click();
+  await ex.getByRole('textbox', { name: '구호' }).fill('박수 준비');
+  await ex.getByRole('button', { name: '넣기' }).click();
   await page.getByRole('button', { name: '완료' }).click();
 
+  const above = await lyrics.getByText('「 박수 준비 」').boundingBox();
+  const lastLine = await lyrics.getByText('마지막', { exact: true }).boundingBox();
+  expect(above!.y + above!.height).toBeLessThanOrEqual(lastLine!.y + 1);
   await expect(lyrics.locator('mark')).toHaveText(['다', '같이']);
   await expect(lyrics.getByText('「 하나 둘 셋 」')).toBeVisible();
   await page.getByRole('radio', { name: '원본' }).click();
   await expect(lyrics.locator('mark')).toHaveCount(0);
   await expect(lyrics.getByText(/하나 둘 셋/)).toHaveCount(0);
   await page.getByRole('radio', { name: '외우기' }).click();
-  await expect(page.getByRole('button', { name: /가린/ })).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /가린/ })).toHaveCount(4);
 
   await page.getByRole('button', { name: '편집' }).click();
   await page.getByRole('button', { name: '가사 수정' }).click();
@@ -48,6 +55,7 @@ test('곡 추가 → 떼창 색칠·추가 응원 → 응원법·원본·외우�
   const stage = page.getByRole('dialog', { name: '공연장 모드' });
   await expect(stage).toBeVisible();
   await expect(stage.getByText('「 하나 둘 셋 」')).toBeVisible();
+  await expect(stage.getByText('「 박수 준비 」')).toBeVisible();
   await stage.getByRole('button', { name: '닫기' }).click();
 
   await page.reload();

@@ -91,12 +91,13 @@ export function toggleMark(layer: Layer, line: number, word: number, color: stri
   return { ...layer, marks: [...rest, { line, word, color }].sort((a, b) => a.line - b.line || a.word - b.word) };
 }
 
-/** 한 단어 둘레의 추가 응원(앞 → 단어 → 뒤), 줄 아래 응원 */
+/** 한 단어 둘레의 추가 응원(앞 → 단어 → 뒤), 줄 위·아래 응원 */
 export function extrasAt(layer: Layer, line: number) {
   const xs = layer.extras.filter((x) => x.line === line);
   return {
     before: (w: number) => xs.filter((x) => x.position === 'before' && x.word === w),
     after: (w: number) => xs.filter((x) => x.position === 'after' && x.word === w),
+    above: xs.filter((x) => x.position === 'above'),
     below: xs.filter((x) => x.position === 'below'),
   };
 }

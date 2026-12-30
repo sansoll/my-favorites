@@ -87,7 +87,7 @@ export interface SongExtra {
   id: string;
   line: number;
   word: number;
-  position: 'before' | 'after' | 'below';
+  position: 'before' | 'after' | 'above' | 'below';
   text: string;
   color: string;
 }

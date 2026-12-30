@@ -109,7 +109,9 @@ describe('응원법 편집 (U8-4)', () => {
     await userEvent.click(within(dlg).getByRole('radio', { name: '단어 앞' }));
     expect(within(dlg).getByLabelText('미리보기')).toHaveTextContent('「어이」 둘 …');
     await userEvent.click(within(dlg).getByRole('radio', { name: '줄 아래' }));
-    expect(within(dlg).getByLabelText('미리보기')).toHaveTextContent('「 어이 」');
+    expect(within(dlg).getByLabelText('미리보기')).toHaveTextContent('… 둘 … 「 어이 」');
+    await userEvent.click(within(dlg).getByRole('radio', { name: '줄 위' }));
+    expect(within(dlg).getByLabelText('미리보기')).toHaveTextContent('「 어이 」 … 둘 …');
     await userEvent.click(within(dlg).getByRole('radio', { name: '단어 앞' }));
     await userEvent.click(within(dlg).getByRole('button', { name: '넣기' }));
     expect(await screen.findByText('둘 앞에 추가 응원을 넣었어요')).toBeInTheDocument();
@@ -124,6 +126,30 @@ describe('응원법 편집 (U8-4)', () => {
     await userEvent.click(await within(lyrics).findByRole('button', { name: '추가 응원 짝짝 고치기' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '이 추가 응원 지우기' }));
     await waitFor(async () => expect((await db.songs.get(s.id))?.layer.extras).toEqual([]));
+  });
+
+  it('줄 위에 넣은 응원은 그 줄 바로 위에 보임(응원법·공연장), 원본은 숨김, 외우기는 가림', async () => {
+    const s = await addSong(db, { targetId: tid, title: '곡 3', lyrics: '첫 줄\n하나 둘 셋' });
+    renderApp(`/cheer/${s.id}?edit=1`);
+    const lyrics = await screen.findByLabelText('가사');
+    await userEvent.click(screen.getByRole('radio', { name: '추가 응원 넣기' }));
+    await userEvent.click(within(lyrics).getByRole('button', { name: '둘' }));
+    const dlg = screen.getByRole('dialog', { name: '추가 응원 넣기' });
+    await userEvent.click(within(dlg).getByRole('radio', { name: '줄 위' }));
+    await userEvent.type(within(dlg).getByRole('textbox', { name: '구호' }), '어이');
+    await userEvent.click(within(dlg).getByRole('button', { name: '넣기' }));
+    expect(await screen.findByText('줄 위에 추가 응원을 넣었어요')).toBeInTheDocument();
+    expect((await db.songs.get(s.id))?.layer.extras).toMatchObject([{ line: 1, position: 'above', text: '어이' }]);
+    await userEvent.click(screen.getByRole('button', { name: '완료' }));
+    await waitFor(() => expect(lyrics.textContent).toBe('첫줄「 어이 」하나둘셋'));
+    await userEvent.click(screen.getByRole('button', { name: /공연장 모드/ }));
+    const stage = screen.getByRole('dialog', { name: '공연장 모드' });
+    expect(stage.textContent).toContain('첫 줄 「 어이 」 하나 둘 셋');
+    await userEvent.click(within(stage).getByRole('button', { name: '닫기' }));
+    await userEvent.click(screen.getByRole('radio', { name: '원본' }));
+    expect(lyrics.textContent).toBe('첫줄하나둘셋');
+    await userEvent.click(screen.getByRole('radio', { name: '외우기' }));
+    expect(screen.getAllByRole('button', { name: '가린 추가 응원 열기' })).toHaveLength(1);
   });
 
   it('제목 바꾸기: 가사와 응원법은 그대로', async () => {
