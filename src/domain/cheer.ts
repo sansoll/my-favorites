@@ -23,6 +23,18 @@ export function stageColor(color: string): string {
   return CHEER_COLORS.find((c) => c.color === color)?.stage ?? color;
 }
 
+/** 이미지에서 찾은 색 묶음마다 앱의 응원법 색을 하나씩 줍니다. 첫 묶음은 설정한 색입니다. */
+export function groupColors(first: string): string[] {
+  return [first, ...CHEER_COLORS.map((c) => c.color).filter((c) => c !== first)];
+}
+
+/** 가사나 응원법 이미지를 찾는 웹 검색 주소. 앱이 가져오지 않고 브라우저로 엽니다. */
+export function searchUrl(kind: 'lyrics' | 'image', artist: string, title: string): string {
+  const q = [artist, title, kind === 'lyrics' ? '가사' : '응원법'].map((x) => x.trim()).filter(Boolean).join(' ');
+  const p = new URLSearchParams(kind === 'image' ? { where: 'image', query: q } : { query: q });
+  return `https://search.naver.com/search.naver?${p}`;
+}
+
 // ───────────── U8-1 가사 나누기 ─────────────
 
 export interface LyricLine {

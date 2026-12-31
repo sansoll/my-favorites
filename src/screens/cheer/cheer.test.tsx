@@ -9,6 +9,9 @@ import { markBasePresetsAsked } from '../../data/repo/presets';
 import { addExtra, addSong, paintWord, recordOpen } from '../../data/repo/songs';
 import { freshDb } from '../../test/db';
 
+const scan = vi.hoisted(() => vi.fn());
+vi.mock('../../services/ocr', async (orig) => ({ ...(await orig<typeof import('../../services/ocr')>()), scanCheerImages: scan }));
+
 let db: FavoritesDB;
 let tid: string;
 beforeEach(async () => {
@@ -274,5 +277,45 @@ describe('응원법 칠하는 색은 설정에서 (피드백)', () => {
     await userEvent.click(within(lyrics).getByRole('button', { name: '하나' }));
     await userEvent.click(within(lyrics).getByRole('button', { name: '셋' }));
     await waitFor(async () => expect((await db.songs.get(s.id))?.layer.marks).toEqual([{ line: 0, word: 2, color: '#FFD3DE' }]));
+  });
+});
+
+describe('응원법 이미지로 채우기 (U8-8)', () => {
+  const pick = async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    renderApp('/cheer');
+    await userEvent.click(await screen.findByRole('button', { name: '+ 곡 추가' }));
+    const dlg = screen.getByRole('dialog', { name: '곡 추가' });
+    await userEvent.type(within(dlg).getByRole('textbox', { name: '제목' }), '곡 1');
+    await userEvent.upload(within(dlg).getByLabelText('응원법 이미지로 채우기'), new File(['x'], 'a.png', { type: 'image/png' }));
+    return dlg;
+  };
+
+  it('읽은 결과를 고쳐서 떼창과 추가 응원으로 저장, 웹 검색 링크', async () => {
+    const g = (text: string, group: number | null) => ({ text, conf: 95, group });
+    scan.mockResolvedValue({ groups: [{ ink: '#E6007E', bg: '#FFFFFF', count: 1 }, { ink: '#0066FF', bg: '#FFFFFF', count: 1 }], lines: [[g('첫', null), g('줄', 0)], [g('하나!', 1)]] });
+    const dlg = await pick();
+    await userEvent.click(within(await within(dlg).findByRole('radiogroup', { name: '찾은 색 2' })).getByRole('radio', { name: '추가 응원' }));
+    await userEvent.click(within(dlg).getByRole('button', { name: '첫, 일반 가사' }));
+    const input = within(dlg).getByRole('textbox', { name: '고칠 단어' });
+    await userEvent.clear(input);
+    await userEvent.type(input, '둘째');
+    await userEvent.click(within(dlg).getByRole('button', { name: '적용' }));
+    await userEvent.click(within(dlg).getByRole('button', { name: '저장하고 응원법 표시하기' }));
+    await waitFor(async () => expect(await db.songs.count()).toBe(1));
+    const [song] = await db.songs.toArray();
+    expect(song.lyrics).toBe('둘째 줄');
+    expect(song.layer.marks).toMatchObject([{ line: 0, word: 1, color: Y }]);
+    expect(song.layer.extras).toMatchObject([{ line: 0, position: 'below', text: '하나!' }]);
+  });
+
+  it('읽지 못하면 이유를 알려 주고 붙여넣기는 그대로 됨', async () => {
+    const { ScanError } = await import('../../services/ocr');
+    scan.mockRejectedValue(new ScanError('empty'));
+    const dlg = await pick();
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('글자를 찾지 못했어요');
+    expect(within(dlg).getByRole('textbox', { name: '가사 붙여넣기' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('link', { name: /응원법 이미지 찾기/ })).toHaveAttribute('href', expect.stringContaining('search.naver.com'));
   });
 });

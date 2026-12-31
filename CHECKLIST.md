@@ -93,6 +93,7 @@
 | 원본과 응원법 층 따로, 초기화해도 원본 남음 | repo/m8, cheer | m8 | 완료 |
 | 떼창 색칠(기본 4색, 설정에서 색), 추가 응원 앞·뒤·줄 위·줄 아래 | domain/cheer, repo/m8, cheer | m8 | 완료 |
 | 가사 수정·초기화·곡 삭제는 편집 안 | cheer | m8 | 완료 |
+| 응원법 이미지에서 색·하이라이트로 응원법 채우기, 고친 뒤 저장 | domain/cheerImage, cheer | cheer-image | 완료 |
 | 곡마다 링크 여러 개(http·https만) | repo/m8, cheer | – | 완료 |
 | 응원법·원본·외우기 보기 표 | domain/cheer, cheer | m8 S9 | 완료 |
 | 공연장 모드(응원법 보기에서만, 화면 꺼짐 방지) | cheer | m8 | 완료 |
