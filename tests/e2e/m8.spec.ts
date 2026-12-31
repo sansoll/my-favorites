@@ -63,3 +63,31 @@ test('곡 추가 → 떼창 색칠·추가 응원 → 응원법·원본·외우�
   await page.getByRole('link', { name: '곡 목록으로' }).click();
   await expect(page.getByRole('link', { name: /곡 1/ })).toContainText('펼침 1번');
 });
+
+test('긴 가사에서도 넣은 링크가 바로 보이고 눌러서 열림', async ({ page, context }) => {
+  await context.route('https://youtu.be/**', (r) => r.fulfill({ contentType: 'text/html', body: '<h1>영상</h1>' }));
+  await page.goto('./');
+  await closePresetDialog(page);
+  await page.getByRole('button', { name: '+ 대상 추가' }).click();
+  const add = page.getByRole('dialog', { name: '새 대상' });
+  await add.getByRole('textbox', { name: '이름' }).fill('가수 A');
+  await add.getByRole('button', { name: '추가' }).click();
+  await page.getByRole('link', { name: '응원법' }).click();
+  await page.getByRole('button', { name: '+ 곡 추가' }).click();
+  const dlg = page.getByRole('dialog', { name: '곡 추가' });
+  await dlg.getByRole('textbox', { name: '제목' }).fill('긴 곡');
+  await dlg.getByRole('textbox', { name: '가사 붙여넣기' }).fill(Array.from({ length: 60 }, (_, i) => `${i + 1}번째 줄 가사`).join('\n'));
+  await dlg.getByRole('button', { name: '저장하고 응원법 표시하기' }).click();
+
+  await page.getByRole('textbox', { name: '링크 이름' }).fill('응원법 영상');
+  await page.getByRole('textbox', { name: '링크 주소' }).fill('youtu.be/abc');
+  await page.getByRole('button', { name: '완료' }).click();
+
+  const link = page.getByRole('link', { name: '▸ 응원법 영상' });
+  await expect(link).toBeInViewport();
+  await page.getByText('60번째').scrollIntoViewIfNeeded();
+  await expect(link).toBeInViewport();
+  const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await expect(popup).toHaveURL('https://youtu.be/abc');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+});

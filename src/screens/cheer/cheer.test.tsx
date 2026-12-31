@@ -202,11 +202,27 @@ describe('응원법 편집 (U8-4)', () => {
     await userEvent.type(within(links).getByRole('textbox', { name: '링크 이름' }), '응원법 영상');
     await userEvent.type(within(links).getByRole('textbox', { name: '링크 주소' }), 'https://youtu.be/x');
     await userEvent.click(within(links).getByRole('button', { name: '+ 링크 추가' }));
-    expect(await within(links).findByText('응원법 영상')).toBeInTheDocument();
+    expect(await within(links).findByRole('link', { name: '▸ 응원법 영상' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '완료' }));
     const a = await screen.findByRole('link', { name: '▸ 응원법 영상' });
     expect(a).toHaveAttribute('href', 'https://youtu.be/x');
     expect(a).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('링크: 추가를 안 누르고 완료해도 저장, 못 쓰는 주소면 편집에 머묾, 편집 중에도 열 수 있음', async () => {
+    const s = await seedSong();
+    renderApp(`/cheer/${s.id}?edit=1`);
+    const url = await screen.findByRole('textbox', { name: '링크 주소' });
+    await userEvent.type(url, '그냥 글');
+    await userEvent.click(screen.getByRole('button', { name: '완료' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('링크 주소를 확인해 주세요');
+    expect(url).toHaveValue('그냥 글');
+    await userEvent.clear(url);
+    await userEvent.type(url, 'youtu.be/x');
+    await userEvent.click(screen.getByRole('button', { name: '완료' }));
+    expect(await screen.findByRole('link', { name: '▸ youtu.be' })).toHaveAttribute('href', 'https://youtu.be/x');
+    await userEvent.click(screen.getByRole('button', { name: '편집' }));
+    expect(screen.getByRole('link', { name: '▸ youtu.be' })).toHaveAttribute('target', '_blank');
   });
 });
 
