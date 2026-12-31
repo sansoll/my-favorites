@@ -66,3 +66,16 @@ test('하이라이트 이미지, 그리고 한 번 쓴 뒤에는 인터넷이 �
   await dlg.locator('input[type=file]').setInputFiles(fixture('cheer-colored'));
   await expect(review.getByRole('button', { name: '함께, 떼창' })).toBeVisible({ timeout: 60_000 });
 });
+
+test.describe('글자 읽기 파일을 받지 못할 때', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const [what, url] of [['글자 자료', '**/ocr/**/kor.traineddata.gz'], ['프로그램', '**/ocr/**/tesseract-core*'], ['작업자', '**/ocr/**/worker.min.js']] as const) {
+    test(`${what}: 못 받으면 멈춰 있지 않고 알려 줌`, async ({ page }) => {
+      await page.route(url, (r) => r.abort());
+      const dlg = await openNewSong(page);
+      await dlg.locator('input[type=file]').setInputFiles(fixture('cheer-colored'));
+      await expect(dlg.getByRole('alert')).toContainText('인터넷에 연결하고', { timeout: 20_000 });
+      await expect(dlg.getByLabel('응원법 이미지로 채우기')).toBeAttached();
+    });
+  }
+});

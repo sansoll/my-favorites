@@ -65,8 +65,11 @@ export async function scanCheerImages(files: Blob[], opts: { signal?: AbortSigna
   try {
     const { createWorker, OEM, PSM } = await import('tesseract.js');
     stop();
-    worker = await createWorker(['kor', 'eng'], OEM.LSTM_ONLY, {
-      workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none',
+    // createWorker는 준비하다 실패해도 끝나지 않고 멈춰 있어서, errorHandler로 실패를 받습니다.
+    worker = await new Promise((resolve, reject) => {
+      createWorker(['kor', 'eng'], OEM.LSTM_ONLY, {
+        workerPath: `${base}/worker.min.js`, corePath: base, langPath: base, workerBlobURL: false, cacheMethod: 'none', errorHandler: reject,
+      }).then(resolve, reject);
     });
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
   } catch (e) {
