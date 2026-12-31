@@ -11,7 +11,7 @@ import {
   allCoverKeys, CHEER_COLOR_KEY, DEFAULT_CHEER_COLOR, extraKey, extrasAt, extraShow, markKey, markShow, splitLyrics, stageColor, VIEW_LABELS, type ViewMode,
 } from '../../domain/cheer';
 import { withEulReul } from '../../domain/name';
-import { safeUrl } from '../../domain/url';
+import { linkFromInput, safeUrl } from '../../domain/url';
 import { keepScreenOn } from '../../services/wakeLock';
 import { TargetBanner } from '../../components/TargetPhoto';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -56,6 +56,8 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
   const [confirm, setConfirm] = useState<'reset' | 'delete' | null>(null);
   const [stage, setStage] = useState(false);
   const [changed, setChanged] = useState<Set<number>>(new Set());
+  const [linkDraft, setLinkDraft] = useState({ name: '', url: '' });
+  const [linkErr, setLinkErr] = useState<string | null>(null);
   const counted = useRef(false);
 
   useEffect(() => {
@@ -136,6 +138,25 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
     }
   };
 
+  /** 적어 둔 링크를 저장합니다. 주소를 비웠으면 할 일이 없고, 못 쓰는 주소면 false. */
+  const saveLink = async (): Promise<boolean> => {
+    if (!linkDraft.url.trim()) return true;
+    const url = linkFromInput(linkDraft.url);
+    if (!url) { setLinkErr(LINK_ERROR); return false; }
+    await addLink(getDb(), song.id, linkDraft.name, url);
+    setLinkDraft({ name: '', url: '' });
+    setLinkErr(null);
+    return true;
+  };
+
+  /** 완료: 「+ 링크 추가」를 누르지 않고 적어만 둔 링크도 함께 저장합니다. */
+  const finishEdit = async () => {
+    if (!(await saveLink())) { toast(LINK_ERROR); return; }
+    toast('응원법을 저장했어요');
+    setEdit(false);
+    setTool('paint');
+  };
+
   const draftShow = draft.trim() || '구호';
   const preview = extraT?.kind === 'new'
     ? {
@@ -160,7 +181,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
               <h1 className={s.songH1}>{song.title}</h1>
             </div>
           </div>
-          <button type="button" className={`${s.editBtn} ${edit ? s.editOn : ''}`} onClick={() => { if (edit) toast('응원법을 저장했어요'); setEdit(!edit); setTool('paint'); }}>{edit ? '완료' : '편집'}</button>
+          <button type="button" className={`${s.editBtn} ${edit ? s.editOn : ''}`} onClick={() => { if (edit) void finishEdit(); else { setEdit(true); setTool('paint'); } }}>{edit ? '완료' : '편집'}</button>
         </div>
         {!edit ? (
           <>
@@ -169,6 +190,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
                 <button key={m} type="button" role="radio" aria-checked={mode === m} className={`${s.segBtn} ${mode === m ? s.segOn : ''}`} onClick={() => setMode(m)}>{VIEW_LABELS[m]}</button>
               ))}
             </div>
+            <LinkBar song={song} />
             {mode === 'memo' && (
               <div className={s.memoBar}>
                 <button type="button" className={s.pill} onClick={() => setOpened(new Set(allCoverKeys(layer)))}>모두 보기</button>
@@ -213,7 +235,7 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
           })}
         </div>
 
-        <Links song={song} edit={edit} />
+        {edit && <LinkEditor song={song} draft={linkDraft} err={linkErr} onDraft={(d) => { setLinkDraft(d); setLinkErr(null); }} onAdd={() => void saveLink()} />}
       </div>
 
       <div className={s.bottom}>
@@ -309,39 +331,43 @@ function SongView({ song, who, photoId }: { song: Song; who: string; photoId?: s
   );
 }
 
-function Links({ song, edit }: { song: Song; edit: boolean }) {
-  const [name, setName] = useState('');
-  const [url, setUrl] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const links = song.links.map((l, i) => ({ ...l, i, safe: safeUrl(l.url) })).filter((l) => l.safe);
-  if (!edit && links.length === 0) return null;
-  const add = async () => {
-    try {
-      await addLink(getDb(), song.id, name, url);
-      setName(''); setUrl(''); setErr(null);
-    } catch {
-      setErr('http:// 나 https:// 로 시작하는 주소만 넣을 수 있어요.');
-    }
-  };
+const LINK_ERROR = '링크 주소를 확인해 주세요. 예: https://youtu.be/…';
+const safeLinks = (song: Song) => song.links.flatMap((l, i) => { const href = safeUrl(l.url); return href ? [{ name: l.name, href, i }] : []; });
+
+/** 보기 모드의 링크: 가사가 길어도 늘 보이게 위쪽에 둡니다. 누르면 새 창으로 엽니다. */
+function LinkBar({ song }: { song: Song }) {
+  const links = safeLinks(song);
+  if (links.length === 0) return null;
+  return (
+    <section className={s.linkBar} aria-label="링크">
+      {links.map((l) => <a key={l.i} className={s.linkChip} href={l.href} target="_blank" rel="noopener noreferrer"><span>▸ {l.name}</span></a>)}
+    </section>
+  );
+}
+
+/** 편집 모드의 링크: 눌러서 열어 보고, 빼고, 새로 넣습니다. */
+function LinkEditor({ song, draft, err, onDraft, onAdd }: {
+  song: Song;
+  draft: { name: string; url: string };
+  err: string | null;
+  onDraft: (d: { name: string; url: string }) => void;
+  onAdd: () => void;
+}) {
   return (
     <section className={s.links} aria-label="링크">
       <h2 className={s.linksTitle}>링크</h2>
-      {links.map((l) => (edit ? (
+      {safeLinks(song).map((l) => (
         <div key={l.i} className={s.linkRow}>
-          <span className={s.link}>{l.name}</span>
+          <a className={s.link} href={l.href} target="_blank" rel="noopener noreferrer">▸ {l.name}</a>
           <button type="button" className={s.pill} aria-label={`${l.name} 링크 빼기`} onClick={() => void removeLink(getDb(), song.id, l.i)}>✕</button>
         </div>
-      ) : (
-        <a key={l.i} className={s.link} href={l.safe!} target="_blank" rel="noopener noreferrer">▸ {l.name}</a>
-      )))}
-      {edit && (
-        <div className={s.linkForm}>
-          <input className={u.input} aria-label="링크 이름" placeholder="이름 (예: 응원법 영상)" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-          <input className={u.input} aria-label="링크 주소" placeholder="https://" inputMode="url" value={url} onChange={(e) => { setUrl(e.target.value); setErr(null); }} />
-          {err && <p className={u.error} role="alert">{err}</p>}
-          <button type="button" className={u.ghost} disabled={!url.trim()} onClick={() => void add()}>+ 링크 추가</button>
-        </div>
-      )}
+      ))}
+      <div className={s.linkForm}>
+        <input className={u.input} aria-label="링크 이름" placeholder="이름 (예: 응원법 영상)" value={draft.name} onChange={(e) => onDraft({ ...draft, name: e.target.value })} maxLength={60} />
+        <input className={u.input} aria-label="링크 주소" placeholder="https://" inputMode="url" value={draft.url} onChange={(e) => onDraft({ ...draft, url: e.target.value })} />
+        {err && <p className={u.error} role="alert">{err}</p>}
+        <button type="button" className={u.ghost} disabled={!draft.url.trim()} onClick={onAdd}>+ 링크 추가</button>
+      </div>
     </section>
   );
 }
