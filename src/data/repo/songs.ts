@@ -7,14 +7,15 @@ export class SongError extends Error {
   constructor(public reason: 'title' | 'lyrics' | 'url' | 'missing') { super(reason); }
 }
 
-export interface SongInput { targetId: string; title: string; lyrics: string }
+/** layer는 이미지에서 읽은 응원법. lyrics의 줄·단어 번호에 맞춰져 있어야 합니다. */
+export interface SongInput { targetId: string; title: string; lyrics: string; layer?: Layer }
 
 export async function addSong(db: FavoritesDB, input: SongInput, now = Date.now()): Promise<Song> {
   const title = input.title.trim();
   const lyrics = cleanLyrics(input.lyrics);
   if (!title) throw new SongError('title');
   if (!lyrics.trim()) throw new SongError('lyrics');
-  const song: Song = { id: newId(), targetId: input.targetId, title, lyrics, layer: { marks: [], extras: [] }, links: [], createdAt: now };
+  const song: Song = { id: newId(), targetId: input.targetId, title, lyrics, layer: input.layer ?? { marks: [], extras: [] }, links: [], createdAt: now };
   await db.songs.add(song);
   return song;
 }
