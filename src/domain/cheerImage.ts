@@ -10,7 +10,7 @@ export interface Box { x0: number; y0: number; x1: number; y1: number }
 type Rgb = [number, number, number];
 
 /** OCR이 읽은 낱말. symbols는 글자별 위치(괄호 구호를 떼어 낼 때 씀) */
-export interface OcrWord { text: string; conf: number; box: Box; symbols?: { text: string; box: Box }[] }
+export interface OcrWord { text: string; conf: number; box: Box; symbols?: { text: string; box: Box }[]; /** [ ] 안의 말 */ boxed?: boolean }
 
 // ───────────── 색 ─────────────
 
@@ -148,6 +148,8 @@ export function joinByLine(words: OcrWord[], lineText: string): OcrWord[] {
 const meanY = (l: OcrWord[]) => l.reduce((a, w) => a + (w.box.y0 + w.box.y1) / 2, 0) / l.length;
 const height = (l: OcrWord[]) => Math.max(...l.map((w) => w.box.y1)) - Math.min(...l.map((w) => w.box.y0));
 const minConf = (l: OcrWord[]) => Math.min(...l.map((w) => w.conf));
+/** 또렷하게 읽은 글자가 많을수록 높습니다. 빠뜨린 낱말은 0점, 엉뚱하게 읽은 낱말은 감점 */
+export const lineScore = (l: OcrWord[]) => l.reduce((a, w) => a + [...w.text].length * (w.conf - 50), 0);
 
 /** 원래 그림과 다듬은 그림에서 읽은 결과를 줄마다 견줘, 더 자신 있게 읽은 쪽을 고릅니다. */
 export function pickLines(first: OcrWord[][], second: OcrWord[][]): OcrWord[][] {
@@ -156,7 +158,7 @@ export function pickLines(first: OcrWord[][], second: OcrWord[][]): OcrWord[][] 
     const twin = [...left].find((o) => Math.abs(meanY(o) - meanY(l)) < height(l) * 0.5);
     if (!twin) return l;
     left.delete(twin);
-    return minConf(twin) > minConf(l) ? twin : l;
+    return lineScore(twin) > lineScore(l) ? twin : l;
   });
   // 한쪽에서만 읽힌 줄은 또렷할 때만 더합니다.
   for (const l of left) if (minConf(l) >= 80) out.push(l);
@@ -165,7 +167,24 @@ export function pickLines(first: OcrWord[][], second: OcrWord[][]): OcrWord[][] 
 
 /** 「가사(구호)」처럼 붙어 있는 괄호 구호를 따로 떼고, 글자가 하나도 없는 얼룩은 뺍니다. */
 export function tidyWords(words: OcrWord[]): OcrWord[] {
-  return words.flatMap((w) => splitParen(w)).filter((w) => /[\p{L}\p{N}]/u.test(w.text));
+  // 홀로 선 I는 세로줄로 읽히기 쉽습니다.
+  const fixed = words.map((w, i) => (/^[|l]$/.test(w.text) && /^[a-z']/i.test(words[i + 1]?.text ?? '') ? { ...w, text: 'I', symbols: undefined } : w));
+  return markBrackets(fixed.flatMap((w) => splitParen(w))).filter((w) => /[\p{L}\p{N}]/u.test(w.text));
+}
+
+/** 「[ 구호 ]」처럼 대괄호 안에 든 낱말을 표시합니다. 한쪽 괄호만 읽혔으면 붙어 있는 낱말만 표시합니다. */
+function markBrackets(words: OcrWord[]): OcrWord[] {
+  const open = /[[［]/, shut = /[\]］]/;
+  const out = words.map((w) => ({ ...w }));
+  let from = -1;
+  out.forEach((w, i) => {
+    if (open.test(w.text)) from = i;
+    if (!shut.test(w.text)) return;
+    for (let k = from < 0 ? Math.max(0, w.text.length > 1 ? i : i - 1) : from; k <= i; k++) out[k].boxed = true;
+    from = -1;
+  });
+  if (from >= 0) for (let k = from; k < Math.min(out.length, from + 2); k++) out[k].boxed = true;
+  return out;
 }
 
 function splitParen(w: OcrWord): OcrWord[] {
@@ -237,6 +256,8 @@ export function wordStyle(px: Pixels, b: Box, page: Rgb | null = pageColor(px)):
   far.sort((p, q) => q.d - p.d);
   const top = far.slice(0, Math.max(1, Math.floor(far.length * 0.3)));
   const ink: Rgb = top.length ? [0, 1, 2].map((k) => top.reduce((a, p) => a + p.c[k], 0) / top.length) as Rgb : bg;
+  // 굵은 글자는 칸을 거의 다 채워 하이라이트처럼 보입니다. 그때는 '글자색'이 사실 둘레 바탕색입니다.
+  if (boxed && outs.some((c) => rgbGap(c, ink) < 60)) return { ink: bg, bg: outs[0], boxed: false };
   return { ink, bg, boxed };
 }
 
@@ -249,7 +270,8 @@ export interface ColorGroup {
   count: number;
 }
 
-export interface ScanWord { text: string; conf: number; group: number | null }
+export interface ScanWord { text: string; conf: number; group: number | null; /** [ ] 안의 말 */ boxed?: boolean }
+/** 빈 줄은 빈 배열([]) */
 export interface Scan { lines: ScanWord[][]; groups: ColorGroup[] }
 
 const INK_GAP = 22;
@@ -275,6 +297,11 @@ export function groupByColor(pages: { px: Pixels; lines: OcrWord[][] }[]): Scan 
       kinds[k].n += [...w.text].length;
       kindOf.set(w, k);
     }
+    // I처럼 가느다란 한 글자는 색이 번져 잘 안 보이므로 옆 낱말을 따릅니다.
+    for (const l of lines) l.forEach((w, i) => {
+      const by = l[i + 1] ?? l[i - 1];
+      if (by && w.box.x1 - w.box.x0 < (w.box.y1 - w.box.y0) * 0.35) kindOf.set(w, kindOf.get(by)!);
+    });
     // 하이라이트가 없는 쪽을 조금 더 보통 가사로 봅니다(응원이 더 많은 곡도 있어서).
     const score = (k: { style: WordStyle; n: number }) => k.n * (k.style.boxed ? 0.4 : 1) * (chroma(k.style.ink) > 30 ? 0.6 : 1);
     const plain = kinds.reduce((best, k, i) => (best < 0 || score(k) > score(kinds[best]) ? i : best), -1);
@@ -284,17 +311,29 @@ export function groupByColor(pages: { px: Pixels; lines: OcrWord[][] }[]): Scan 
       if (g < 0) { groups.push({ style: k.style, count: 0 }); g = groups.length - 1; }
       return g;
     });
-    for (const l of styled) {
-      if (!l.length) continue;
+    if (out.length) out.push([]);
+    const tall = middle(styled.filter((l) => l.length).map((l) => height(l.map((x) => x.w))));
+    const pitch = middle(lines.slice(1).map((l, i) => meanY(l) - meanY(lines[i])).filter((v) => v > 0));
+    // 위아래 끝의 유난히 큰 글자는 제목이나 로고입니다. 맨 위 제목은 그 윗줄까지 뺍니다.
+    const big = styled.map((l) => styled.length > 6 && l.length > 0 && height(l.map((x) => x.w)) > tall * 1.7);
+    let start = big.lastIndexOf(true, 2) + 1;
+    // 제목 글자의 일부가 따로 읽힌 부스러기(한두 글자)도 뺍니다.
+    while (start > 0 && start < lines.length - 1 && lines[start].map((w) => w.text).join('').length <= 2 && meanY(lines[start + 1]) - meanY(lines[start]) > pitch * 1.5) start++;
+    for (const [i, l] of styled.entries()) {
+      if (!l.length || i < start || (big[i] && i >= styled.length - 3)) continue;
+      const gap = i > 0 ? meanY(lines[i]) - meanY(lines[i - 1]) : 0;
+      if (gap > pitch * 1.5 && out.length && out[out.length - 1].length) out.push([]);
       out.push(l.map(({ w }) => {
         const g = toGroup[kindOf.get(w)!];
         if (g !== null) groups[g].count++;
-        return { text: w.text, conf: w.conf, group: g };
+        return { text: w.text, conf: w.conf, group: g, ...(w.boxed && { boxed: true }) };
       }));
     }
   }
   return { lines: out, groups: groups.map((g) => ({ ink: hex(g.style.ink), bg: hex(g.style.bg), count: g.count })) };
 }
+
+function middle(v: number[]): number { const x = [...v].sort((a, b) => a - b); return x.length ? x[Math.floor(x.length / 2)] : 0; }
 
 function chroma(c: Rgb): number { const l = lab(c); return Math.hypot(l[1], l[2]); }
 
@@ -307,10 +346,16 @@ export type DraftLine = DraftWord[];
 export const LOW_CONF = 70;
 const PAREN = /^[([（［].*[)\]）］]$/;
 
-/** 처음 제안: 색이 다르면 떼창, 그중 괄호로 묶인 말은 가사에 없는 추가 응원 */
+/** 처음 제안: 색이 다르면 떼창, 그중 괄호로 묶인 말은 가사에 없는 추가 응원. 거의 다 괄호 속인 색은 모두 추가 응원 */
 export function draftFrom(scan: Scan): DraftLine[] {
+  const shout = (w: ScanWord) => !!w.boxed || PAREN.test(w.text);
+  const all = scan.lines.flat();
+  const shoutGroup = new Set(scan.groups.map((_, g) => g).filter((g) => {
+    const ws = all.filter((w) => w.group === g);
+    return ws.length > 0 && ws.filter(shout).length / ws.length >= 0.7;
+  }));
   return scan.lines.map((l) => l.map((w) => ({
-    text: w.text, group: w.group, low: w.conf < LOW_CONF, role: w.group === null ? 'plain' : PAREN.test(w.text) ? 'extra' : 'mark',
+    text: w.text, group: w.group, low: w.conf < LOW_CONF, role: w.group === null ? 'plain' : shoutGroup.has(w.group) || shout(w) ? 'extra' : 'mark',
   })));
 }
 
@@ -330,7 +375,7 @@ export function editWord(lines: DraftLine[], line: number, word: number, text: s
   const parts = text.split(/\s+/).filter(Boolean);
   return lines
     .map((l, i) => (i !== line ? l : l.flatMap((w, j) => (j !== word ? [w] : parts.map((t) => ({ ...w, text: t, role, low: false }))))))
-    .filter((l) => l.length > 0);
+    .filter((l, i) => l.length > 0 || i !== line);
 }
 
 export function removeLine(lines: DraftLine[], line: number): DraftLine[] {
@@ -351,7 +396,10 @@ export function buildSong(lines: DraftLine[], colorOf: (group: number | null) =>
   const extras: SongExtra[] = [];
   /** 아직 붙일 가사 줄이 없는 맨 앞 구호 */
   let waiting: Omit<SongExtra, 'id' | 'line'>[] = [];
+  /** 마지막 가사 줄 번호 */
+  let prev = -1;
   for (const l of lines) {
+    if (!l.length) { if (lyrics.length && lyrics[lyrics.length - 1]) lyrics.push(''); continue; }
     const no = lyrics.length;
     const runs: { from: number; words: DraftWord[] }[] = [];
     const kept: string[] = [];
@@ -370,7 +418,7 @@ export function buildSong(lines: DraftLine[], colorOf: (group: number | null) =>
     const made = runs.map((r) => ({ from: r.from, text: unparen(r.words.map((w) => w.text).join(' ')), color: colorOf(r.words[0].group) })).filter((r) => r.text);
     if (!kept.length) {
       for (const r of made) {
-        if (no > 0) extras.push({ id: newId(), line: no - 1, word: 0, position: 'below', text: r.text, color: r.color });
+        if (prev >= 0) extras.push({ id: newId(), line: prev, word: 0, position: 'below', text: r.text, color: r.color });
         else waiting.push({ word: 0, position: 'above', text: r.text, color: r.color });
       }
       continue;
@@ -383,6 +431,7 @@ export function buildSong(lines: DraftLine[], colorOf: (group: number | null) =>
         : { id: newId(), line: no, word: r.from - 1, position: 'after', text: r.text, color: r.color });
     }
     lyrics.push(kept.join(' '));
+    prev = no;
   }
-  return { lyrics: lyrics.join('\n'), layer: { marks, extras } };
+  return { lyrics: lyrics.join('\n').replace(/\n+$/, ''), layer: { marks, extras } };
 }

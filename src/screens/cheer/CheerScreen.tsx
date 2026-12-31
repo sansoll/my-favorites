@@ -140,7 +140,7 @@ function NewSongSheet({ open, targets, onClose, onSave }: {
               <div className={s.scanBusy} role="status">
                 <span className={s.spinner} aria-hidden="true" />
                 {progress.ready
-                  ? `글자를 읽고 있어요${progress.pages > 1 ? ` (${progress.page}/${progress.pages}장)` : ''}`
+                  ? `글자를 읽고 있어요. 긴 이미지는 조금 걸려요${progress.pages > 1 ? ` (${progress.page}/${progress.pages}장)` : ''}`
                   : '글자 읽기를 준비하고 있어요. 처음 한 번은 조금 걸려요(약 7MB)'}
               </div>
             ) : (

@@ -69,6 +69,38 @@ describe('응원법 이미지: 색 찾기 (U8-8)', () => {
   });
 });
 
+describe('응원법 이미지: 공식 응원법 모양', () => {
+  it('굵은 색 글자가 칸을 거의 다 채워도 하이라이트가 아니라 글자색으로 봄', () => {
+    const px = page(400, 100, NAVY);
+    const r = groupByColor([{ px, lines: [[word(px, '가나', 20, 30, WHITE), word(px, '다', 120, 30, PINK), word(px, '라', 220, 30, PINK, undefined, 9)]] }]);
+    expect(r.lines[0].map((x) => x.group)).toEqual([null, 0, 0]);
+    expect(r.groups).toMatchObject([{ ink: '#E6007E' }]);
+  });
+
+  it('맨 위 큰 제목은 빼고, 연이 나뉜 곳에는 빈 줄을 둠', () => {
+    const px = page(400, 700, WHITE);
+    const lines = [100, 140, 180, 280, 320, 360, 400].map((y) => [word(px, `줄${y}`, 20, y, BLACK)]);
+    const title: OcrWord = { text: '제목', conf: 90, box: { x0: 20, y0: 5, x1: 200, y1: 75 } };
+    expect(groupByColor([{ px, lines: [[title], ...lines] }]).lines.map((l) => l.map((x) => x.text).join(' '))).toEqual(['줄100', '줄140', '줄180', '', '줄280', '줄320', '줄360', '줄400']);
+  });
+
+  it('[ 구호 ]는 추가 응원으로, 그 색의 나머지도 거의 다 구호면 함께', () => {
+    const l = tidyWords(['하나', '나', '[', '에이', '/', '비', ']'].map((t) => w(t)));
+    expect(l.map((x) => [x.text, !!x.boxed])).toEqual([['하나', false], ['나', false], ['에이', true], ['비', true]]);
+    const g = (text: string, group: number | null, boxed = false) => ({ text, conf: 95, group, boxed });
+    const lines = draftFrom({ groups: [{ ink: '', bg: '', count: 5 }, { ink: '', bg: '', count: 1 }], lines: [[g('셋', 0), g('에이', 0, true), g('비', 0, true), g('씨', 0, true)], [], [g('가', null), g('나', 1)]] });
+    expect(lines.map((x) => x.map((y) => y.role))).toEqual([['extra', 'extra', 'extra', 'extra'], [], ['plain', 'mark']]);
+    const built = buildSong([[d('가')], [], [d('하', 'extra')], [d('나', 'mark')], []], () => '#C', id);
+    expect(built.lyrics).toBe('가\n\n나');
+    expect(built.layer.marks).toMatchObject([{ line: 2, word: 0 }]);
+    expect(built.layer.extras).toMatchObject([{ line: 0, position: 'below' }]);
+  });
+
+  it('홀로 선 I가 세로줄로 읽혀도 살림', () => {
+    expect(tidyWords([w('|'), w('hate')]).map((x) => x.text)).toEqual(['I', 'hate']);
+  });
+});
+
 describe('응원법 이미지: 읽은 글자 정리', () => {
   it('글자마다 나뉜 한글을 줄 글의 띄어쓰기대로 붙임', () => {
     expect(joinByLine(['너', '의', '손', '을'].map((t) => w(t)), '너의 손을\n').map((x) => x.text)).toEqual(['너의', '손을']);

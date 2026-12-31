@@ -1,5 +1,5 @@
 import {
-  findColumns, flattenBackground, groupByColor, joinByLine, pickLines, tidyWords, type Box, type OcrWord, type Pixels, type Scan,
+  findColumns, flattenBackground, groupByColor, joinByLine, lineScore, pickLines, tidyWords, type Box, type OcrWord, type Pixels, type Scan,
 } from '../domain/cheerImage';
 
 /**
@@ -15,6 +15,7 @@ export interface ScanProgress { page: number; pages: number; ready: boolean }
 const MAX_PIXELS = 10_000_000;
 /** 원래 그림에서 이보다 자신 없게 읽은 낱말이 있으면 다듬은 그림으로 한 번 더 읽습니다. */
 const RETRY_CONF = 75;
+const RETRY_SCALES = [0.72, 1.35];
 
 /** 글자가 너무 작거나 크지 않게 맞출 크기 */
 export function scanSize(w: number, h: number): { w: number; h: number } {
@@ -84,6 +85,24 @@ export async function scanCheerImages(files: Blob[], opts: { signal?: AbortSigna
         .map((l) => tidyWords(joinByLine(l.words.map((w) => ({ text: w.text, conf: w.confidence, box: w.bbox, symbols: w.symbols?.map((x) => ({ text: x.text, box: x.bbox })) })), l.text)))
         .filter((l) => l.length > 0);
     };
+    /** 흐리게 읽은 줄만 크기를 바꿔 다시 읽고, 가장 또렷한 결과를 고릅니다. */
+    const rereadLine = async (src: HTMLCanvasElement, line: OcrWord[]): Promise<OcrWord[]> => {
+      const y0 = Math.min(...line.map((w) => w.box.y0)), y1 = Math.max(...line.map((w) => w.box.y1));
+      const x0 = Math.min(...line.map((w) => w.box.x0)), x1 = Math.max(...line.map((w) => w.box.x1));
+      const pad = (y1 - y0) * 0.35;
+      const left = Math.max(0, x0 - pad * 4), top = Math.max(0, y0 - pad);
+      const w = Math.min(src.width, x1 + pad * 4) - left, h = Math.min(src.height, y1 + pad) - top;
+      let best = line;
+      for (const k of RETRY_SCALES) {
+        const ctx = canvasOf(Math.round(w * k), Math.round(h * k));
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(src, left, top, w, h, 0, 0, ctx.canvas.width, ctx.canvas.height);
+        const got = await read(ctx.canvas, { x0: 0, y0: 0, x1: ctx.canvas.width, y1: ctx.canvas.height });
+        if (got.length !== 1 || lineScore(got[0]) <= lineScore(best)) continue;
+        best = got[0].map((o) => ({ ...o, box: { x0: o.box.x0 / k + left, x1: o.box.x1 / k + left, y0: o.box.y0 / k + top, y1: o.box.y1 / k + top } }));
+      }
+      return best;
+    };
     const pages: { px: Pixels; lines: OcrWord[][] }[] = [];
     for (const [i, file] of files.entries()) {
       stop();
@@ -97,7 +116,7 @@ export async function scanCheerImages(files: Blob[], opts: { signal?: AbortSigna
       for (const c of findColumns(flat)) {
         let got = await read(raw, c);
         if (!got.length || got.flat().some((w) => w.conf < RETRY_CONF)) got = pickLines(got, await read(clean, c));
-        lines.push(...got);
+        for (const l of got) lines.push(l.some((w) => w.conf < RETRY_CONF) ? await rereadLine(raw, l) : l);
       }
       pages.push({ px, lines });
     }
