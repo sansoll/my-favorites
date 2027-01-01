@@ -1,13 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect } from 'react';
 import { getDb } from '../data/db';
+import { useSystemDark } from '../hooks/useSystemDark';
 import { activeFontId, activeTheme } from '../data/repo/theme';
 import { resolveTheme } from '../theme/color';
 import { applyFont, applyTheme } from '../theme/themes';
 
 /** 고른 테마와 글꼴을 앱 전체에 적용합니다. 앱을 껐다 켜도 저장된 설정을 따릅니다. */
 export function ThemeApplier() {
-  const theme = useLiveQuery(() => activeTheme(getDb()), []);
+  const systemDark = useSystemDark();
+  const theme = useLiveQuery(() => activeTheme(getDb()), [systemDark]);
   const fontId = useLiveQuery(() => activeFontId(getDb()), []);
 
   useEffect(() => {

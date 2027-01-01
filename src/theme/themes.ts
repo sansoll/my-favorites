@@ -39,6 +39,8 @@ export function applyTheme(t: ThemeColors & { onAccent?: string; dark?: boolean 
   root.style.setProperty('--text', t.text);
   if (t.onAccent) root.style.setProperty('--on-accent', t.onAccent);
   root.style.setProperty('color-scheme', t.dark ? 'dark' : 'light');
+  // 밝은 테마는 폰의 강제 다크(사이트 어둡게)를 거부합니다. only를 모르는 예전 브라우저는 이 줄을 무시합니다.
+  if (!t.dark) root.style.setProperty('color-scheme', 'only light');
   // 어두운 배경에서는 경고색·알림 바탕을 조금 밝게
   root.style.setProperty('--danger', t.dark ? '#E5534B' : '#C0392B');
   root.style.setProperty('--toast-bg', t.dark ? '#3A3A44' : '#26262C');
