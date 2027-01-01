@@ -14,6 +14,7 @@ import { BLACK, READABILITY_LABEL, readability, resolveTheme, WHITE } from '../.
 import { applyTheme } from '../../theme/themes';
 import { loadFont } from '../../app/ThemeApplier';
 import { resizePhoto } from '../../services/photo';
+import { useSystemDark } from '../../hooks/useSystemDark';
 import { usePhoto } from '../../hooks/usePhoto';
 import { NameSheet } from '../../components/NameSheet';
 import { Sheet } from '../../components/Sheet';
@@ -41,13 +42,14 @@ function textLabel(t: ThemeEntry): string {
 /** 테마와 꾸미기(STORYBOARD 9, U9-4~6) */
 export function ThemeScreen() {
   const toast = useToast();
+  const systemDark = useSystemDark();
   const data = useLiveQuery(async () => {
     const db = getDb();
     const [themes, activeId, fonts, fontId, targets, ccolors] = await Promise.all([listThemes(db), activeThemeId(db), listFonts(db), activeFontId(db), listTargets(db), categoryColorMap(db)]);
     const cats = new Map<string, string>();
     for (const t of targets) for (const c of await listCategories(db, t.id)) if (!cats.has(nameKey(c.name))) cats.set(nameKey(c.name), c.name);
     return { themes, activeId, fonts, fontId, targets, ccolors, cats: [...cats.entries()] };
-  }, []);
+  }, [systemDark]);
   const [selId, setSelId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'text' | 'font' | { target: Target } | { cat: [string, string] } | null>(null);
   const [editor, setEditor] = useState(false);

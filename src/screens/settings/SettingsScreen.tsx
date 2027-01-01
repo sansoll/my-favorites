@@ -10,6 +10,7 @@ import { Switch } from '../../components/Switch';
 import { DriveSection } from './DriveSection';
 import { copyText, deviceInfo, FEEDBACK_KINDS, kindOf, lastScreenPath, reportBody, reportTitle, screenName, sendReport, type BugReport, type FeedbackKind, MAX_WHAT } from '../../services/bugReport';
 import { activeTheme } from '../../data/repo/theme';
+import { useSystemDark } from '../../hooks/useSystemDark';
 import { getSetting, setSetting } from '../../data/settings';
 import { CHEER_COLOR_KEY, CHEER_COLORS, DEFAULT_CHEER_COLOR } from '../../domain/cheer';
 import { Screen } from '../../components/Screen';
@@ -39,7 +40,8 @@ export function SettingsScreen() {
   const presets = useLiveQuery(() => listPresets(getDb()), []) ?? [];
   const recurrings = useLiveQuery(() => listRecurrings(getDb()), []) ?? [];
   const lastExport = useLiveQuery(() => lastExportAt(getDb()), []);
-  const themeName = useLiveQuery(async () => (await activeTheme(getDb())).name, []) ?? '';
+  const systemDark = useSystemDark();
+  const themeName = useLiveQuery(async () => (await activeTheme(getDb())).name, [systemDark]) ?? '';
   const cheerColor = useLiveQuery(() => getSetting<string>(getDb(), CHEER_COLOR_KEY, DEFAULT_CHEER_COLOR), []) ?? DEFAULT_CHEER_COLOR;
   const fileRef = useRef<HTMLInputElement>(null);
   const files = useLiveQuery(() => filesSize(getDb()), []);

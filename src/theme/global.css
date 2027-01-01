@@ -18,7 +18,8 @@
   --tap: 2.75rem; /* 44px */
   --row: 2.875rem; /* 목록 한 줄(46px). 누르기 쉬운 크기(44px)는 지키면서 화면을 짧게 */
   --font: 'Noto Sans KR', 'Noto Sans CJK KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
-  color-scheme: light;
+  color-scheme: light; /* only를 모르는 예전 브라우저용 */
+  color-scheme: only light; /* 강제 다크 거부 */
 }
 
 *, *::before, *::after { box-sizing: border-box; }

@@ -25,7 +25,7 @@ export async function listThemes(db: FavoritesDB): Promise<ThemeEntry[]> {
   return [...builtins, ...saved.map((t) => ({ ...t, builtin: false }))];
 }
 
-function systemPrefersDark(): boolean {
+export function systemPrefersDark(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
